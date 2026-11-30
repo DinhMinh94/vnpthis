@@ -370,13 +370,13 @@
             <div>
               <div class="flex items-center space-x-2">
                 <h3 class="text-sm font-black uppercase text-slate-800 tracking-wide">QUẢN LÝ &amp; CẤU HÌNH TRẠM Y TẾ (HMIS)</h3>
-                <span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">5 Phân Hệ</span>
+                <span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">6 Phân Hệ</span>
               </div>
-              <p class="text-xs text-slate-500 mt-0.5">Quản lý trạm, phân công khám, map KQĐT, kho vật tư và điều chỉnh cấu hình menu cho All Trạm</p>
+              <p class="text-xs text-slate-500 mt-0.5">Quản lý trạm, phân công khám, map KQĐT, kho vật tư, điều chỉnh cấu hình menu và phân quyền nhóm người dùng HMIS</p>
             </div>
           </div>
 
-          <!-- BỘ 5 SUB-TABS TRONG PHẦN 2 -->
+          <!-- BỘ 6 SUB-TABS TRONG PHẦN 2 -->
           <div class="inline-flex p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/80 self-start md:self-auto overflow-x-auto max-w-full">
             <!-- Sub-tab 1: Danh Sách & Tài Khoản Trạm -->
             <button @click="setStationSubTab('list')"
@@ -435,6 +435,18 @@
               <span>5. Điều Chỉnh Menu (All Trạm)</span>
               <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'cauhinh_menu' ? 'bg-white text-orange-900' : 'bg-orange-100 text-orange-800'">
                 Có Test Thử
+              </span>
+            </button>
+
+            <!-- Sub-tab 6: Quản Lý Nhóm Người Dùng & Phân Quyền (HMIS) -->
+            <button @click="setStationSubTab('nhom_nguoidung')"
+                    type="button"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
+                    :class="currentStationSubTab === 'nhom_nguoidung' ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
+              <i data-lucide="shield" class="w-4 h-4"></i>
+              <span>6. Phân Quyền Nhóm Người Dùng</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'nhom_nguoidung' ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-800'">
+                Live HMIS
               </span>
             </button>
           </div>
@@ -547,6 +559,12 @@
           <button @click="setStationSubTab('cauhinh_menu')" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-orange-50 hover:bg-orange-100 text-orange-800 font-bold text-sm rounded-xl border border-orange-300 transition-colors shadow-sm cursor-pointer" title="Điều chỉnh cấu hình Menu / Button / Tab HMIS (quantri-hethong/cauhinh-menu) cho 1 trạm hoặc ALL 43 trạm kèm chế độ Test Thử an toàn">
             <i data-lucide="menu-square" class="w-4 h-4 text-orange-600"></i>
             <span>Điều chỉnh Menu HMIS</span>
+          </button>
+
+          <!-- Nút Quản Lý Nhóm Người Dùng & Phân Quyền HMIS -->
+          <button @click="setStationSubTab('nhom_nguoidung')" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-sm rounded-xl border border-amber-300 transition-colors shadow-sm cursor-pointer" title="Quản lý nhóm người dùng và phân quyền (chức năng, thao tác, báo cáo, dùng chung)">
+            <i data-lucide="shield" class="w-4 h-4 text-amber-600"></i>
+            <span>Phân quyền nhóm người dùng</span>
           </button>
 
           <!-- Nút Thêm Xã / Phường -->
@@ -2815,6 +2833,672 @@
         </div>
 
       </div>
+
+        <!-- ============================================================== -->
+        <!-- SUB-VIEW 4: QUẢN LÝ NHÓM NGƯỜI DÙNG & PHÂN QUYỀN (HMIS)         -->
+        <!-- URL HMIS: quantri-hethong/quan-ly-quyen/quanly-nhom-nguoi-dung  -->
+        <!-- ============================================================== -->
+        <div v-if="currentStationSubTab === 'nhom_nguoidung'" class="space-y-6">
+
+          <!-- BANNER HEADER -->
+          <div class="bg-gradient-to-r from-amber-700 via-orange-700 to-amber-900 rounded-3xl p-6 text-white shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-5 border border-amber-500/30">
+            <div class="flex items-start sm:items-center space-x-4">
+              <div class="w-14 h-14 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 shadow-md flex-shrink-0">
+                <i data-lucide="shield" class="w-8 h-8 text-amber-200"></i>
+              </div>
+              <div>
+                <div class="flex items-center space-x-2.5 flex-wrap">
+                  <h2 class="text-xl sm:text-2xl font-black uppercase tracking-wide">QUẢN LÝ NHÓM NGƯỜI DÙNG &amp; PHÂN QUYỀN (HMIS)</h2>
+                  <span class="bg-emerald-400 text-emerald-950 font-extrabold text-[10px] px-2.5 py-0.5 rounded-full uppercase shadow-xs">Live HMIS Portal</span>
+                  <span class="bg-amber-400/20 text-amber-100 border border-amber-400/40 text-[10px] font-mono px-2 py-0.5 rounded-full">
+                    quantri-hethong/quanly-nhom-nguoi-dung
+                  </span>
+                </div>
+                <p class="text-xs sm:text-sm text-amber-100 mt-1 max-w-3xl">
+                  Quản lý danh sách nhóm người dùng, phân quyền chức năng (cây menu 2 bên), phân quyền thao tác chi tiết (Xem, Thêm, Sửa, Xóa...), báo cáo và chức năng dùng chung đồng bộ trực tiếp tới cổng HMIS.
+                </p>
+              </div>
+            </div>
+
+            <!-- CHỌN TRẠM & NÚT TÁC VỤ HEADER -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="bg-black/30 backdrop-blur-sm rounded-2xl p-2 flex items-center space-x-2 border border-white/10">
+                <label class="text-xs font-bold text-amber-200 shrink-0 ml-1">Trạm Y Tế:</label>
+                <select v-model="selectedRoleStationId"
+                        @change="loadRolesData(selectedRoleStationId)"
+                        class="bg-amber-950/80 border border-amber-400/50 rounded-xl px-3 py-1.5 text-xs text-white font-bold focus:outline-none focus:ring-2 focus:ring-amber-300 max-w-[220px]">
+                  <option v-for="st in stations" :key="st.id" :value="st.id">
+                    {{ st.name }} ({{ st.code || st.username }})
+                  </option>
+                </select>
+              </div>
+
+              <button @click="loadRolesData(selectedRoleStationId)"
+                      :disabled="isLoadingRoles"
+                      class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition-all cursor-pointer">
+                <i data-lucide="refresh-cw" class="w-4 h-4 text-amber-200" :class="{ 'animate-spin': isLoadingRoles }"></i>
+                <span>{{ isLoadingRoles ? 'Đang nạp...' : 'Làm mới HMIS' }}</span>
+              </button>
+
+              <button @click="startAddRole"
+                      class="inline-flex items-center space-x-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg transition-all cursor-pointer border border-blue-400">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Thêm Nhóm Mới</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- BỐ CỤC 2 CỘT CHUẨN HMIS (TRÁI: DANH SÁCH NHÓM - PHẢI: CHI TIẾT & PHÂN QUYỀN) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+            <!-- CỘT TRÁI: DANH SÁCH NHÓM NGƯỜI DÙNG (lg:col-span-5) -->
+            <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col min-h-[580px]">
+              
+              <!-- Card Header -->
+              <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center space-x-2">
+                  <i data-lucide="users" class="w-4 h-4 text-amber-600"></i>
+                  <h3 class="text-xs font-black uppercase text-slate-800 tracking-wider">DANH SÁCH NHÓM NGƯỜI DÙNG</h3>
+                </div>
+                <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                  {{ filteredRoles.length }} / {{ roleList.length }} Nhóm
+                </span>
+              </div>
+
+              <!-- Filter Inputs theo từng cột (Giống HMIS) -->
+              <div class="p-3 border-b border-slate-100 bg-slate-50/40 grid grid-cols-3 gap-2">
+                <div>
+                  <label class="text-[10px] font-semibold text-slate-500 uppercase block mb-1">Mã nhóm</label>
+                  <input type="text"
+                         v-model="roleFilterCode"
+                         placeholder="Tìm mã..."
+                         class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 font-mono">
+                </div>
+                <div>
+                  <label class="text-[10px] font-semibold text-slate-500 uppercase block mb-1">Tên nhóm</label>
+                  <input type="text"
+                         v-model="roleFilterName"
+                         placeholder="Tìm tên..."
+                         class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500">
+                </div>
+                <div>
+                  <label class="text-[10px] font-semibold text-slate-500 uppercase block mb-1">Mô tả</label>
+                  <input type="text"
+                         v-model="roleFilterDesc"
+                         placeholder="Tìm mô tả..."
+                         class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500">
+                </div>
+              </div>
+
+              <!-- Loading spinner -->
+              <div v-if="isLoadingRoles" class="py-16 text-center text-slate-400">
+                <i data-lucide="loader-2" class="w-8 h-8 animate-spin mx-auto text-amber-600 mb-2"></i>
+                <p class="text-xs font-medium">Đang tải danh sách nhóm từ cổng HMIS...</p>
+              </div>
+
+              <!-- Table Data -->
+              <div v-else class="flex-1 overflow-x-auto max-h-[520px] overflow-y-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead class="sticky top-0 bg-slate-100 text-slate-600 font-bold uppercase text-[10px] border-b border-slate-200 z-10">
+                    <tr>
+                      <th class="py-2.5 px-3 w-12 text-center">STT</th>
+                      <th class="py-2.5 px-3 w-14 text-center">Thao tác</th>
+                      <th class="py-2.5 px-3 min-w-[130px]">Mã nhóm ND</th>
+                      <th class="py-2.5 px-3 min-w-[140px]">Tên nhóm ND</th>
+                      <th class="py-2.5 px-3">Mô tả</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    <tr v-if="filteredRoles.length === 0">
+                      <td colspan="5" class="py-8 text-center text-slate-400 italic">
+                        Không tìm thấy nhóm người dùng nào phù hợp
+                      </td>
+                    </tr>
+                    <tr v-for="(r, idx) in filteredRoles"
+                        :key="r.roleId"
+                        @click="onSelectRole(r)"
+                        class="cursor-pointer transition-colors relative"
+                        :class="selectedRole && selectedRole.roleId === r.roleId ? 'bg-amber-100/70 border-l-4 border-l-amber-600 font-medium' : 'hover:bg-slate-50'">
+                      
+                      <!-- STT -->
+                      <td class="py-2.5 px-3 text-center text-slate-500 font-mono">{{ idx + 1 }}</td>
+                      
+                      <!-- Nút Thao Tác (...) -->
+                      <td class="py-2.5 px-3 text-center relative" @click.stop>
+                        <button type="button"
+                                @click="activeRoleDropdownId = (activeRoleDropdownId === r.roleId ? null : r.roleId)"
+                                class="w-7 h-7 inline-flex items-center justify-center rounded-lg hover:bg-slate-200 text-slate-600 font-bold transition-colors">
+                          <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                        </button>
+
+                        <!-- Dropdown Menu -->
+                        <div v-if="activeRoleDropdownId === r.roleId"
+                             class="absolute left-8 top-1 z-30 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-left text-xs font-semibold text-slate-700 animate-in fade-in zoom-in-95">
+                          <button @click="startEditRole(r); activeRoleDropdownId = null"
+                                  class="w-full px-3 py-2 text-left hover:bg-amber-50 hover:text-amber-900 flex items-center space-x-2">
+                            <i data-lucide="edit-3" class="w-4 h-4 text-blue-600"></i>
+                            <span>Chỉnh sửa</span>
+                          </button>
+                          <button @click="confirmDeleteRole(r)"
+                                  class="w-full px-3 py-2 text-left hover:bg-rose-50 hover:text-rose-700 flex items-center space-x-2">
+                            <i data-lucide="trash-2" class="w-4 h-4 text-rose-600"></i>
+                            <span>Xóa</span>
+                          </button>
+                          <div class="border-t border-slate-100 my-1"></div>
+                          <button @click="openRoleTab(r, 'function')"
+                                  class="w-full px-3 py-2 text-left hover:bg-purple-50 hover:text-purple-900 flex items-center space-x-2">
+                            <i data-lucide="shield" class="w-4 h-4 text-purple-600"></i>
+                            <span>Phân quyền chức năng</span>
+                          </button>
+                          <button @click="openRoleTab(r, 'action')"
+                                  class="w-full px-3 py-2 text-left hover:bg-indigo-50 hover:text-indigo-900 flex items-center space-x-2">
+                            <i data-lucide="sliders" class="w-4 h-4 text-indigo-600"></i>
+                            <span>Phân quyền thao tác</span>
+                          </button>
+                          <button @click="openRoleTab(r, 'report')"
+                                  class="w-full px-3 py-2 text-left hover:bg-teal-50 hover:text-teal-900 flex items-center space-x-2">
+                            <i data-lucide="file-bar-chart" class="w-4 h-4 text-teal-600"></i>
+                            <span>Phân quyền báo cáo</span>
+                          </button>
+                          <button @click="openRoleTab(r, 'common')"
+                                  class="w-full px-3 py-2 text-left hover:bg-cyan-50 hover:text-cyan-900 flex items-center space-x-2">
+                            <i data-lucide="globe" class="w-4 h-4 text-cyan-600"></i>
+                            <span>Phân quyền chức năng chung</span>
+                          </button>
+                        </div>
+                      </td>
+
+                      <!-- Mã nhóm ND -->
+                      <td class="py-2.5 px-3 font-mono font-bold text-slate-800">
+                        {{ r.roleCode }}
+                      </td>
+
+                      <!-- Tên nhóm ND -->
+                      <td class="py-2.5 px-3 text-slate-900 font-semibold">
+                        {{ r.roleName }}
+                      </td>
+
+                      <!-- Mô tả -->
+                      <td class="py-2.5 px-3 text-slate-500 truncate max-w-[120px]" :title="r.description || ''">
+                        {{ r.description || '-' }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Footer Phân trang -->
+              <div class="p-3 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between text-xs text-slate-500">
+                <span>1 đến {{ filteredRoles.length }} / {{ roleList.length }}</span>
+                <div class="flex items-center space-x-2">
+                  <span class="px-2 py-0.5 border border-slate-200 bg-white rounded font-mono text-[11px]">50 / trang</span>
+                  <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden bg-white">
+                    <button class="px-2 py-0.5 text-slate-400 hover:bg-slate-50">&lt;</button>
+                    <span class="px-2.5 py-0.5 bg-blue-50 text-blue-600 font-bold font-mono">1</span>
+                    <button class="px-2 py-0.5 text-slate-400 hover:bg-slate-50">&gt;</button>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- CỘT PHẢI: BỘ TABS CHI TIẾT & PHÂN QUYỀN (lg:col-span-7) -->
+            <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col min-h-[580px]">
+              
+              <!-- Tab Bar Header -->
+              <div class="border-b border-slate-200 bg-slate-50 flex items-center justify-between px-3 pt-2">
+                
+                <!-- List Tabs Navigation -->
+                <div class="flex items-center space-x-1 overflow-x-auto no-scrollbar">
+                  <div v-for="t in roleOpenTabs" :key="t.key" class="inline-flex items-center">
+                    <button @click="roleActiveTab = t.key"
+                            type="button"
+                            class="px-3.5 py-2 text-xs font-bold rounded-t-xl transition-all flex items-center space-x-2 cursor-pointer border-t border-l border-r"
+                            :class="roleActiveTab === t.key ? 'bg-white text-blue-700 border-slate-200 shadow-2xs -mb-px' : 'bg-slate-100 text-slate-600 hover:text-slate-900 border-transparent'">
+                      <span>{{ t.title }}</span>
+                      <span v-if="t.closable"
+                            @click.stop="closeRoleSubTab(t.key)"
+                            class="w-4 h-4 inline-flex items-center justify-center rounded-full hover:bg-slate-200 text-slate-400 hover:text-slate-600 ml-1">
+                        &times;
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Action Bar tương ứng từng tab -->
+                <div class="flex items-center space-x-2 pb-1.5">
+                  
+                  <!-- Nút cho Tab 1: Thông tin chi tiết -->
+                  <template v-if="roleActiveTab === 'detail'">
+                    <button @click="startAddRole"
+                            class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer">
+                      <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                      <span>Thêm</span>
+                    </button>
+                    <button @click="saveRoleForm"
+                            :disabled="roleFormMode === 2 || isSavingRoleForm"
+                            class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer">
+                      <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                      <span>{{ isSavingRoleForm ? 'Đang lưu...' : 'Lưu (F4)' }}</span>
+                    </button>
+                    <button @click="cancelRoleForm"
+                            :disabled="roleFormMode === 2"
+                            class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-200 hover:bg-slate-300 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer">
+                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                      <span>Hủy</span>
+                    </button>
+                  </template>
+
+                  <!-- Nút cho Tab 2: Phân quyền chức năng -->
+                  <template v-if="roleActiveTab === 'function'">
+                    <button @click="loadRoleTreeData(selectedRole?.roleId)"
+                            :disabled="isLoadingRoleTree"
+                            class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer">
+                      <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="{ 'animate-spin': isLoadingRoleTree }"></i>
+                      <span>Tải lại</span>
+                    </button>
+                  </template>
+
+                  <!-- Nút cho Tab 3: Phân quyền thao tác -->
+                  <template v-if="roleActiveTab === 'action'">
+                    <button @click="saveRoleActionsData"
+                            :disabled="isSavingRoleActions || !selectedRole"
+                            class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer">
+                      <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                      <span>{{ isSavingRoleActions ? 'Đang lưu...' : 'Lưu quyền thao tác' }}</span>
+                    </button>
+                  </template>
+
+                </div>
+              </div>
+
+              <!-- NỘI DUNG TAB 1: THÔNG TIN CHI TIẾT -->
+              <div v-if="roleActiveTab === 'detail'" class="p-6 flex-1 space-y-4">
+                
+                <div v-if="!selectedRole && roleFormMode !== 1" class="py-16 text-center text-slate-400">
+                  <i data-lucide="info" class="w-10 h-10 mx-auto text-slate-300 mb-2"></i>
+                  <p class="text-sm font-semibold">Vui lòng chọn một nhóm người dùng ở bảng bên trái hoặc bấm "Thêm" để tạo mới</p>
+                </div>
+
+                <div v-else class="space-y-4">
+                  <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Trạng thái: 
+                      <span v-if="roleFormMode === 1" class="text-blue-600 font-black">THÊM MỚI NHÓM</span>
+                      <span v-else-if="roleFormMode === 3" class="text-amber-600 font-black">ĐANG CHỈNH SỬA</span>
+                      <span v-else class="text-slate-700 font-semibold">XEM CHI TIẾT</span>
+                    </span>
+                    <button v-if="roleFormMode === 2 && selectedRole"
+                            @click="roleFormMode = 3"
+                            class="px-2.5 py-1 text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 rounded-lg border border-amber-200 transition-colors">
+                      ✏️ Mở chế độ sửa
+                    </button>
+                  </div>
+
+                  <!-- Mã nhóm ND -->
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">
+                      Mã nhóm ND <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text"
+                           v-model="roleForm.roleCode"
+                           :disabled="roleFormMode === 2"
+                           placeholder="Nhập mã nhóm người dùng..."
+                           class="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-300 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-slate-50 disabled:text-slate-600">
+                  </div>
+
+                  <!-- Tên nhóm ND -->
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">
+                      Tên nhóm ND <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text"
+                           v-model="roleForm.roleName"
+                           :disabled="roleFormMode === 2"
+                           placeholder="Nhập tên nhóm người dùng..."
+                           class="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-slate-50 disabled:text-slate-600">
+                  </div>
+
+                  <!-- Nhóm khoa -->
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">
+                      Nhóm khoa <span class="text-rose-500">*</span>
+                    </label>
+                    <select v-model="roleForm.departmentGroupId"
+                            :disabled="roleFormMode === 2"
+                            class="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-slate-50 disabled:text-slate-600">
+                      <option v-for="dg in departmentGroupList" :key="dg.id" :value="dg.id">
+                        {{ dg.name }} ({{ dg.code || 'Mã #' + dg.id }})
+                      </option>
+                    </select>
+                  </div>
+
+                  <!-- Mô tả -->
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Mô tả</label>
+                    <textarea v-model="roleForm.description"
+                              :disabled="roleFormMode === 2"
+                              rows="3"
+                              placeholder="Nhập mô tả nhóm..."
+                              class="w-full px-3.5 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-slate-50 disabled:text-slate-600"></textarea>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- NỘI DUNG TAB 2: PHÂN QUYỀN CHỨC NĂNG (DUAL TREE TRANSFER) -->
+              <div v-if="roleActiveTab === 'function'" class="p-4 flex-1 flex flex-col space-y-3">
+                
+                <div class="flex items-center justify-between bg-amber-50/60 p-2.5 rounded-xl border border-amber-200">
+                  <div class="text-xs">
+                    <span class="font-bold text-amber-900">Đang phân quyền cho nhóm:</span>
+                    <span class="font-bold text-blue-700 font-mono ml-1">{{ selectedRole?.roleName }} ({{ selectedRole?.roleCode }})</span>
+                  </div>
+                  <div v-if="roleDefaultScreenId" class="text-xs text-slate-600">
+                    Màn hình mặc định ID: <span class="font-bold text-emerald-700">{{ roleDefaultScreenId }}</span>
+                  </div>
+                </div>
+
+                <div v-if="isLoadingRoleTree" class="py-20 text-center text-slate-400">
+                  <i data-lucide="loader-2" class="w-8 h-8 animate-spin mx-auto text-amber-600 mb-2"></i>
+                  <p class="text-xs font-semibold">Đang tải cây chức năng từ cổng HMIS...</p>
+                </div>
+
+                <!-- CÂY 2 BÊN -->
+                <div v-else class="grid grid-cols-1 md:grid-cols-11 gap-3 flex-1 items-stretch">
+                  
+                  <!-- CỘT TRÁI: DANH SÁCH CHỨC NĂNG ĐÃ CẤP (md:col-span-5) -->
+                  <div class="md:col-span-5 border border-slate-200 rounded-2xl p-3 bg-white flex flex-col">
+                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                      <span class="text-xs font-black text-emerald-800 uppercase">Chức năng đã cấp</span>
+                      <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                        {{ roleTreeLeft.length }} Module
+                      </span>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto max-h-[380px] space-y-2 text-xs">
+                      <div v-if="roleTreeLeft.length === 0" class="py-8 text-center text-slate-400 italic">
+                        Chưa cấp chức năng nào
+                      </div>
+                      <div v-for="mod in roleTreeLeft" :key="mod.key" class="border border-slate-100 rounded-xl p-2 bg-slate-50/40">
+                        <div class="font-bold text-slate-800 flex items-center space-x-1.5 pb-1">
+                          <i data-lucide="folder" class="w-3.5 h-3.5 text-amber-500"></i>
+                          <span>{{ mod.title }}</span>
+                        </div>
+                        <div class="pl-4 space-y-1 mt-1 border-l-2 border-slate-200">
+                          <div v-for="item in mod.children" :key="item.id" class="flex items-center justify-between hover:bg-white p-1 rounded">
+                            <label class="flex items-center space-x-1.5 cursor-pointer">
+                              <input type="checkbox" :value="item.key" v-model="selectedLeftMenuKeys" class="rounded text-blue-600">
+                              <span class="text-slate-700 text-[11px]">{{ item.title }}</span>
+                            </label>
+                            <button v-if="item.screenId"
+                                    type="button"
+                                    @click="setRoleDefaultScreen(item.screenId)"
+                                    class="text-[9px] px-1.5 py-0.5 rounded border transition-colors"
+                                    :class="roleDefaultScreenId === item.screenId ? 'bg-emerald-600 text-white border-emerald-600 font-bold' : 'text-slate-400 hover:text-slate-600 border-slate-200'"
+                                    :title="roleDefaultScreenId === item.screenId ? 'Màn hình mặc định' : 'Đặt làm màn hình mặc định'">
+                              {{ roleDefaultScreenId === item.screenId ? '★ Mặc định' : '☆ Đặt MĐ' }}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- CỘT GIỮA: NÚT CHUYỂN QUYỀN (md:col-span-1) -->
+                  <div class="md:col-span-1 flex md:flex-col items-center justify-center gap-2 py-2">
+                    <button @click="assignRoleFunctionPermissions"
+                            :disabled="isSavingRoleTree"
+                            class="p-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow transition-transform active:scale-95 cursor-pointer"
+                            title="Cấp quyền các mục đã chọn">
+                      <i data-lucide="chevron-left" class="w-4 h-4 hidden md:block"></i>
+                      <i data-lucide="chevron-down" class="w-4 h-4 md:hidden"></i>
+                    </button>
+                    <button @click="removeRoleFunctionPermissions"
+                            :disabled="isSavingRoleTree"
+                            class="p-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow transition-transform active:scale-95 cursor-pointer"
+                            title="Thu hồi quyền các mục đã chọn">
+                      <i data-lucide="chevron-right" class="w-4 h-4 hidden md:block"></i>
+                      <i data-lucide="chevron-up" class="w-4 h-4 md:hidden"></i>
+                    </button>
+                  </div>
+
+                  <!-- CỘT PHẢI: DANH SÁCH CHỨC NĂNG CHƯA CẤP (md:col-span-5) -->
+                  <div class="md:col-span-5 border border-slate-200 rounded-2xl p-3 bg-white flex flex-col">
+                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                      <span class="text-xs font-black text-slate-700 uppercase">Chức năng chưa cấp</span>
+                      <span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
+                        {{ roleTreeRight.length }} Module
+                      </span>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto max-h-[380px] space-y-2 text-xs">
+                      <div v-if="roleTreeRight.length === 0" class="py-8 text-center text-slate-400 italic">
+                        Đã cấp đầy đủ chức năng
+                      </div>
+                      <div v-for="mod in roleTreeRight" :key="mod.key" class="border border-slate-100 rounded-xl p-2 bg-slate-50/40">
+                        <div class="font-bold text-slate-800 flex items-center space-x-1.5 pb-1">
+                          <i data-lucide="folder" class="w-3.5 h-3.5 text-slate-400"></i>
+                          <span>{{ mod.title }}</span>
+                        </div>
+                        <div class="pl-4 space-y-1 mt-1 border-l-2 border-slate-200">
+                          <div v-for="item in mod.children" :key="item.id" class="flex items-center justify-between hover:bg-white p-1 rounded">
+                            <label class="flex items-center space-x-1.5 cursor-pointer">
+                              <input type="checkbox" :value="item.key" v-model="selectedRightMenuKeys" class="rounded text-blue-600">
+                              <span class="text-slate-700 text-[11px]">{{ item.title }}</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+
+              </div>
+
+              <!-- NỘI DUNG TAB 3: PHÂN QUYỀN THAO TÁC (MA TRẬN XEM/THÊM/SỬA/XÓA) -->
+              <div v-if="roleActiveTab === 'action'" class="p-4 flex-1 flex flex-col space-y-3">
+                
+                <!-- Bộ lọc module & tìm kiếm -->
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+                  <div class="flex items-center space-x-2 w-full sm:w-auto">
+                    <label class="text-xs font-bold text-slate-600 shrink-0">Phân hệ:</label>
+                    <select v-model="roleActionModuleFilter"
+                            @change="loadRoleActionsData(selectedRole?.roleId)"
+                            class="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-xl font-semibold">
+                      <option value="">-- Tất cả phân hệ --</option>
+                      <option v-for="mod in roleActionData" :key="mod.moduleId" :value="mod.moduleId">
+                        {{ mod.moduleName }}
+                      </option>
+                    </select>
+                  </div>
+                  <div class="w-full sm:w-64">
+                    <input type="text"
+                           v-model="roleActionSearch"
+                           @keyup.enter="loadRoleActionsData(selectedRole?.roleId)"
+                           placeholder="Lọc tên chức năng..."
+                           class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl">
+                  </div>
+                </div>
+
+                <div v-if="isLoadingRoleActions" class="py-20 text-center text-slate-400">
+                  <i data-lucide="loader-2" class="w-8 h-8 animate-spin mx-auto text-indigo-600 mb-2"></i>
+                  <p class="text-xs font-semibold">Đang tải ma trận phân quyền thao tác...</p>
+                </div>
+
+                <!-- Bảng Ma Trận -->
+                <div v-else class="flex-1 overflow-x-auto max-h-[420px] overflow-y-auto border border-slate-200 rounded-2xl">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead class="sticky top-0 bg-slate-100 text-slate-600 font-bold uppercase text-[10px] border-b border-slate-200 z-10">
+                      <tr>
+                        <th class="py-2.5 px-3 min-w-[200px]">Chức năng</th>
+                        <th class="py-2.5 px-2 text-center w-12">Tất cả</th>
+                        <th class="py-2.5 px-2 text-center w-12">Xem</th>
+                        <th class="py-2.5 px-2 text-center w-12">Thêm</th>
+                        <th class="py-2.5 px-2 text-center w-12">Sửa</th>
+                        <th class="py-2.5 px-2 text-center w-12">Xóa</th>
+                        <th class="py-2.5 px-2 text-center w-12">Duyệt</th>
+                        <th class="py-2.5 px-2 text-center w-14">Xuất DL</th>
+                        <th class="py-2.5 px-2 text-center w-12">Upload</th>
+                        <th class="py-2.5 px-2 text-center w-12">Ủy quyền</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      <template v-for="mod in roleActionData" :key="mod.moduleId">
+                        <tr class="bg-indigo-50/60 font-bold text-indigo-950">
+                          <td colspan="10" class="py-2 px-3">
+                            📂 {{ mod.moduleName }}
+                          </td>
+                        </tr>
+                        <template v-for="m in mod.menuTree" :key="m.id">
+                          <tr class="hover:bg-slate-50">
+                            <td class="py-2 px-3 pl-6 font-medium text-slate-800">
+                              {{ m.title }}
+                            </td>
+                            <!-- Checkbox tất cả -->
+                            <td class="py-2 px-2 text-center">
+                              <input type="checkbox"
+                                     @change="toggleRowAllActionPerms(m, $event.target.checked)"
+                                     class="rounded text-indigo-600">
+                            </td>
+                            <!-- Xem (view) -->
+                            <td class="py-2 px-2 text-center">
+                              <input v-if="getActionPermId(m, 'VIEW')"
+                                     type="checkbox"
+                                     v-model="roleActionForm[getActionPermId(m, 'VIEW')]"
+                                     class="rounded text-blue-600">
+                            </td>
+                            <!-- Thêm (create) -->
+                            <td class="py-2 px-2 text-center">
+                              <input v-if="getActionPermId(m, 'CREATE')"
+                                     type="checkbox"
+                                     v-model="roleActionForm[getActionPermId(m, 'CREATE')]"
+                                     class="rounded text-emerald-600">
+                            </td>
+                            <!-- Sửa (update) -->
+                            <td class="py-2 px-2 text-center">
+                              <input v-if="getActionPermId(m, 'UPDATE')"
+                                     type="checkbox"
+                                     v-model="roleActionForm[getActionPermId(m, 'UPDATE')]"
+                                     class="rounded text-amber-600">
+                            </td>
+                            <!-- Xóa (delete) -->
+                            <td class="py-2 px-2 text-center">
+                              <input v-if="getActionPermId(m, 'DELETE')"
+                                     type="checkbox"
+                                     v-model="roleActionForm[getActionPermId(m, 'DELETE')]"
+                                     class="rounded text-rose-600">
+                            </td>
+                            <!-- Duyệt (approve) -->
+                            <td class="py-2 px-2 text-center">
+                              <input v-if="getActionPermId(m, 'APPROVE')"
+                                     type="checkbox"
+                                     v-model="roleActionForm[getActionPermId(m, 'APPROVE')]"
+                                     class="rounded text-purple-600">
+                            </td>
+                            <!-- Xuất DL (export) -->
+                            <td class="py-2 px-2 text-center">
+                              <input v-if="getActionPermId(m, 'EXPORT')"
+                                     type="checkbox"
+                                     v-model="roleActionForm[getActionPermId(m, 'EXPORT')]"
+                                     class="rounded text-teal-600">
+                            </td>
+                            <!-- Upload (upload) -->
+                            <td class="py-2 px-2 text-center">
+                              <input v-if="getActionPermId(m, 'UPLOAD')"
+                                     type="checkbox"
+                                     v-model="roleActionForm[getActionPermId(m, 'UPLOAD')]"
+                                     class="rounded text-cyan-600">
+                            </td>
+                            <!-- Ủy quyền (delegate) -->
+                            <td class="py-2 px-2 text-center">
+                              <input v-if="getActionPermId(m, 'DELEGATE')"
+                                     type="checkbox"
+                                     v-model="roleActionForm[getActionPermId(m, 'DELEGATE')]"
+                                     class="rounded text-slate-600">
+                            </td>
+                          </tr>
+                        </template>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+
+              </div>
+
+              <!-- NỘI DUNG TAB 4: PHÂN QUYỀN BÁO CÁO -->
+              <div v-if="roleActiveTab === 'report'" class="p-6 flex-1 text-center text-slate-400 py-20">
+                <i data-lucide="file-bar-chart" class="w-12 h-12 mx-auto text-teal-400 mb-2"></i>
+                <h4 class="text-sm font-bold text-slate-700">Phân quyền báo cáo</h4>
+                <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                  Danh mục báo cáo phân quyền theo nhóm người dùng tương ứng với module báo cáo HMIS.
+                </p>
+              </div>
+
+              <!-- NỘI DUNG TAB 5: PHÂN QUYỀN CHỨC NĂNG CHUNG -->
+              <div v-if="roleActiveTab === 'common'" class="p-4 flex-1 flex flex-col space-y-3">
+                <div class="bg-cyan-50/60 p-2.5 rounded-xl border border-cyan-200 text-xs font-bold text-cyan-900">
+                  Cấp quyền các màn hình và tính năng dùng chung của hệ thống (Search, Tra cứu, Cấu hình chung)
+                </div>
+
+                <div v-if="isLoadingRoleCommon" class="py-20 text-center text-slate-400">
+                  <i data-lucide="loader-2" class="w-8 h-8 animate-spin mx-auto text-cyan-600 mb-2"></i>
+                  <p class="text-xs font-semibold">Đang tải danh sách chức năng chung...</p>
+                </div>
+
+                <div v-else class="grid grid-cols-1 md:grid-cols-11 gap-3 flex-1 items-stretch">
+                  <!-- Màn hình đã cấp -->
+                  <div class="md:col-span-5 border border-slate-200 rounded-2xl p-3 bg-white flex flex-col">
+                    <span class="text-xs font-black text-cyan-900 uppercase pb-2 border-b border-slate-100">
+                      Màn hình đã cấp ({{ roleCommonAssigned.length }})
+                    </span>
+                    <div class="flex-1 overflow-y-auto max-h-[350px] space-y-1 mt-2 text-xs">
+                      <div v-for="item in roleCommonAssigned" :key="item.id" class="flex items-center space-x-2 p-1.5 hover:bg-slate-50 rounded">
+                        <input type="checkbox" :value="item.id" v-model="selectedCommonLeftIds" class="rounded text-cyan-600">
+                        <span class="font-medium text-slate-800">{{ item.title || item.screenName || item.code }}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Nút chuyển -->
+                  <div class="md:col-span-1 flex md:flex-col items-center justify-center gap-2 py-2">
+                    <button @click="saveRoleCommonData('assign')"
+                            :disabled="isSavingRoleCommon"
+                            class="p-2.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl shadow cursor-pointer">
+                      <i data-lucide="chevron-left" class="w-4 h-4 hidden md:block"></i>
+                      <i data-lucide="chevron-down" class="w-4 h-4 md:hidden"></i>
+                    </button>
+                    <button @click="saveRoleCommonData('remove')"
+                            :disabled="isSavingRoleCommon"
+                            class="p-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow cursor-pointer">
+                      <i data-lucide="chevron-right" class="w-4 h-4 hidden md:block"></i>
+                      <i data-lucide="chevron-up" class="w-4 h-4 md:hidden"></i>
+                    </button>
+                  </div>
+
+                  <!-- Màn hình chưa cấp -->
+                  <div class="md:col-span-5 border border-slate-200 rounded-2xl p-3 bg-white flex flex-col">
+                    <span class="text-xs font-black text-slate-700 uppercase pb-2 border-b border-slate-100">
+                      Màn hình chưa cấp ({{ roleCommonUnassigned.length }})
+                    </span>
+                    <div class="flex-1 overflow-y-auto max-h-[350px] space-y-1 mt-2 text-xs">
+                      <div v-for="item in roleCommonUnassigned" :key="item.id" class="flex items-center space-x-2 p-1.5 hover:bg-slate-50 rounded">
+                        <input type="checkbox" :value="item.id" v-model="selectedCommonRightIds" class="rounded text-cyan-600">
+                        <span class="font-medium text-slate-800">{{ item.title || item.screenName || item.code }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+        <!-- /END SUB-VIEW 4 -->
 
       </div>
       <!-- /END TAB 2: STATIONS -->
@@ -10718,10 +11402,11 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
           (initialHash === '#nhanvien' ? 'nhanvien' : 'thuoc'))
         );
         const currentStationSubTab = ref(
-          (initialHash === '#cauhinh_menu' || initialHash === '#cauhinh-menu') ? 'cauhinh_menu' :
+          (initialHash === '#nhom_nguoidung') ? 'nhom_nguoidung' :
+          ((initialHash === '#cauhinh_menu' || initialHash === '#cauhinh-menu') ? 'cauhinh_menu' :
           ((initialHash === '#phong_su_dung_kho' || initialHash === '#phong-su-dung-kho-vtu') ? 'phong_su_dung_kho' :
           ((initialHash === '#map_kqdt_xutri' || initialHash === '#kqdt_xutri') ? 'map_kqdt_xutri' :
-          ((initialHash === '#congkham' || initialHash === '#user_dichvu_phong') ? 'user_dichvu_phong' : 'list')))
+          ((initialHash === '#congkham' || initialHash === '#user_dichvu_phong') ? 'user_dichvu_phong' : 'list'))))
         );
 
         function setStationSubTab(subTab) {
@@ -10770,8 +11455,23 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
                 loadMenuStationData(firstWithCreds.id);
               }
             }
+          } else if (subTab === 'nhom_nguoidung') {
+            if (window.location.hash !== '#nhom_nguoidung') {
+              history.replaceState(null, '', '#nhom_nguoidung');
+            }
+            if (!selectedRoleStationId.value && stations.value.length > 0) {
+              const firstWithCreds = stations.value.find(s => s.username && s.password) || stations.value[0];
+              if (firstWithCreds) {
+                selectedRoleStationId.value = firstWithCreds.id;
+                loadRolesData(firstWithCreds.id);
+                loadDepartmentGroups(firstWithCreds.id);
+              }
+            } else if (selectedRoleStationId.value && roleList.value.length === 0) {
+              loadRolesData(selectedRoleStationId.value);
+              loadDepartmentGroups(selectedRoleStationId.value);
+            }
           } else {
-            if (window.location.hash === '#congkham' || window.location.hash === '#user_dichvu_phong' || window.location.hash === '#map_kqdt_xutri' || window.location.hash === '#kqdt_xutri' || window.location.hash === '#phong_su_dung_kho' || window.location.hash === '#cauhinh_menu' || window.location.hash === '#cauhinh-menu') {
+            if (window.location.hash === '#congkham' || window.location.hash === '#user_dichvu_phong' || window.location.hash === '#map_kqdt_xutri' || window.location.hash === '#kqdt_xutri' || window.location.hash === '#phong_su_dung_kho' || window.location.hash === '#cauhinh_menu' || window.location.hash === '#cauhinh-menu' || window.location.hash === '#nhom_nguoidung') {
               history.replaceState(null, '', '#stations');
             }
           }
@@ -16358,7 +17058,6 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
         }
 
 
-
         // =========================================================================
         // TAB 6: MAP KẾT QUẢ ĐIỀU TRỊ - XỬ TRÍ (HMIS dm-map-kqdt-xutri)
         // =========================================================================
@@ -17699,6 +18398,459 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
           }
         }
 
+        // =========================================================================
+        // SUB-TAB 4 (STATIONS): QUẢN LÝ NHÓM NGƯỜI DÙNG & PHÂN QUYỀN (HMIS)
+        // =========================================================================
+        const selectedRoleStationId = ref('');
+        const roleList = ref([]);
+        const isLoadingRoles = ref(false);
+        const roleFilterCode = ref('');
+        const roleFilterName = ref('');
+        const roleFilterDesc = ref('');
+        const selectedRole = ref(null);
+        const activeRoleDropdownId = ref(null);
+        const roleFormMode = ref(0); // 0=hidden, 1=add, 2=view, 3=edit
+        const roleForm = ref({ roleCode: '', roleName: '', departmentGroupId: null, description: '' });
+        const isSavingRoleForm = ref(false);
+        const roleOpenTabs = ref([{ key: 'detail', title: 'Thông tin chi tiết', closable: false }]);
+        const roleActiveTab = ref('detail');
+        const departmentGroupList = ref([]);
+        // Tab 2: Phân quyền chức năng (cây 2 bên)
+        const roleTreeLeft = ref([]);
+        const roleTreeRight = ref([]);
+        const isLoadingRoleTree = ref(false);
+        const isSavingRoleTree = ref(false);
+        const selectedLeftMenuKeys = ref([]);
+        const selectedRightMenuKeys = ref([]);
+        const roleDefaultScreenId = ref(null);
+        // Tab 3: Ma trận thao tác
+        const roleActionData = ref([]);
+        const isLoadingRoleActions = ref(false);
+        const isSavingRoleActions = ref(false);
+        const roleActionForm = ref({});
+        const roleActionModuleFilter = ref('');
+        const roleActionSearch = ref('');
+        // Tab 5: Chức năng chung
+        const roleCommonAssigned = ref([]);
+        const roleCommonUnassigned = ref([]);
+        const isLoadingRoleCommon = ref(false);
+        const isSavingRoleCommon = ref(false);
+        const selectedCommonLeftIds = ref([]);
+        const selectedCommonRightIds = ref([]);
+
+        const filteredRoles = computed(() => {
+          let list = roleList.value || [];
+          if (roleFilterCode.value) {
+            const q = roleFilterCode.value.toLowerCase();
+            list = list.filter(r => r.roleCode?.toLowerCase().includes(q));
+          }
+          if (roleFilterName.value) {
+            const q = roleFilterName.value.toLowerCase();
+            list = list.filter(r => r.roleName?.toLowerCase().includes(q));
+          }
+          if (roleFilterDesc.value) {
+            const q = roleFilterDesc.value.toLowerCase();
+            list = list.filter(r => (r.description || '').toLowerCase().includes(q));
+          }
+          return list;
+        });
+
+        async function loadRolesData(stationId) {
+          isLoadingRoles.value = true;
+          try {
+            const res = await axios.get('/api/nhom-nguoidung/roles', { params: { stationId } });
+            if (res.data.success) {
+              roleList.value = res.data.data || [];
+              if (res.data.fromCache) {
+                showToast('Dữ liệu từ cache cục bộ (chưa kết nối HMIS)', 'warning');
+              }
+            }
+            if (departmentGroupList.value.length === 0) {
+              await loadDepartmentGroups(stationId);
+            }
+          } catch (err) {
+            showToast('Lỗi tải danh sách nhóm: ' + (err.response?.data?.message || err.message), 'error');
+          } finally {
+            isLoadingRoles.value = false;
+            nextTick(() => refreshIcons());
+          }
+        }
+
+        async function loadDepartmentGroups(stationId) {
+          try {
+            const res = await axios.get('/api/nhom-nguoidung/department-groups', { params: { stationId } });
+            if (res.data.success) {
+              departmentGroupList.value = res.data.data || [];
+            }
+          } catch (err) {
+            console.error('Lỗi tải nhóm khoa:', err);
+          }
+        }
+
+        function onSelectRole(r) {
+          selectedRole.value = r;
+          roleFormMode.value = 2;
+          roleForm.value = {
+            roleCode: r.roleCode,
+            roleName: r.roleName,
+            departmentGroupId: r.roleDeptGroups?.[0]?.departmentGroupId || r.departmentGroupId || departmentGroupList.value[0]?.id || null,
+            description: r.description || ''
+          };
+          roleActiveTab.value = 'detail';
+          activeRoleDropdownId.value = null;
+          nextTick(() => refreshIcons());
+        }
+
+        function startAddRole() {
+          selectedRole.value = null;
+          roleFormMode.value = 1;
+          roleForm.value = {
+            roleCode: '',
+            roleName: '',
+            departmentGroupId: departmentGroupList.value[0]?.id || null,
+            description: ''
+          };
+          roleActiveTab.value = 'detail';
+          nextTick(() => refreshIcons());
+        }
+
+        function startEditRole(r) {
+          onSelectRole(r);
+          roleFormMode.value = 3;
+        }
+
+        function cancelRoleForm() {
+          if (selectedRole.value) {
+            onSelectRole(selectedRole.value);
+          } else {
+            roleFormMode.value = 0;
+          }
+        }
+
+        async function saveRoleForm() {
+          if (!roleForm.value.roleCode || !roleForm.value.roleName || !roleForm.value.departmentGroupId) {
+            showToast('Vui lòng điền đầy đủ Mã nhóm, Tên nhóm và Nhóm khoa', 'error');
+            return;
+          }
+          isSavingRoleForm.value = true;
+          try {
+            const payload = { stationId: selectedRoleStationId.value, ...roleForm.value };
+            if (roleFormMode.value === 1) {
+              const res = await axios.post('/api/nhom-nguoidung/create', payload);
+              if (res.data.success) {
+                showToast('Thêm mới nhóm người dùng thành công!', 'success');
+                await loadRolesData(selectedRoleStationId.value);
+                roleFormMode.value = 0;
+              } else {
+                throw new Error(res.data.message);
+              }
+            } else if (roleFormMode.value === 3) {
+              payload.roleId = selectedRole.value.roleId;
+              const res = await axios.put('/api/nhom-nguoidung/update', payload);
+              if (res.data.success) {
+                showToast('Cập nhật nhóm người dùng thành công!', 'success');
+                await loadRolesData(selectedRoleStationId.value);
+                roleFormMode.value = 2;
+              } else {
+                throw new Error(res.data.message);
+              }
+            }
+          } catch (err) {
+            showToast('Lỗi lưu: ' + (err.response?.data?.message || err.message), 'error');
+          } finally {
+            isSavingRoleForm.value = false;
+          }
+        }
+
+        function confirmDeleteRole(r) {
+          activeRoleDropdownId.value = null;
+          if (!confirm(`Bạn có chắc muốn xóa nhóm "${r.roleName}" (${r.roleCode}) không?`)) return;
+          axios.delete('/api/nhom-nguoidung/delete', {
+            params: { stationId: selectedRoleStationId.value, roleId: r.roleId }
+          })
+            .then(res => {
+              if (res.data.success) {
+                showToast('Đã xóa nhóm thành công', 'success');
+                loadRolesData(selectedRoleStationId.value);
+                if (selectedRole.value?.roleId === r.roleId) {
+                  selectedRole.value = null;
+                  roleFormMode.value = 0;
+                }
+              } else {
+                throw new Error(res.data.message);
+              }
+            })
+            .catch(err => showToast('Lỗi xóa: ' + (err.response?.data?.message || err.message), 'error'));
+        }
+
+        function openRoleTab(r, tabKey) {
+          onSelectRole(r);
+          const tabDefs = {
+            function: '2. Phân quyền chức năng',
+            action: '3. Phân quyền thao tác',
+            report: '4. Phân quyền báo cáo',
+            common: '5. Chức năng chung'
+          };
+          if (!roleOpenTabs.value.find(t => t.key === tabKey)) {
+            roleOpenTabs.value.push({ key: tabKey, title: tabDefs[tabKey] || tabKey, closable: true });
+          }
+          roleActiveTab.value = tabKey;
+          activeRoleDropdownId.value = null;
+
+          if (tabKey === 'function') loadRoleTreeData(r.roleId);
+          else if (tabKey === 'action') loadRoleActionsData(r.roleId);
+          else if (tabKey === 'common') loadRoleCommonData(r.roleId);
+          nextTick(() => refreshIcons());
+        }
+
+        function closeRoleSubTab(key) {
+          roleOpenTabs.value = roleOpenTabs.value.filter(t => t.key !== key);
+          if (roleActiveTab.value === key) roleActiveTab.value = 'detail';
+          nextTick(() => refreshIcons());
+        }
+
+        async function loadRoleTreeData(roleId) {
+          if (!roleId) return;
+          isLoadingRoleTree.value = true;
+          roleTreeLeft.value = [];
+          roleTreeRight.value = [];
+          try {
+            const res = await axios.get('/api/nhom-nguoidung/menus', {
+              params: { stationId: selectedRoleStationId.value, roleId }
+            });
+            if (res.data.success) {
+              roleTreeLeft.value = res.data.treeLeft || [];
+              roleTreeRight.value = res.data.treeRight || [];
+              roleDefaultScreenId.value = null;
+            }
+          } catch (err) {
+            showToast('Lỗi tải cây chức năng: ' + (err.response?.data?.message || err.message), 'error');
+          } finally {
+            isLoadingRoleTree.value = false;
+            nextTick(() => refreshIcons());
+          }
+        }
+
+        function extractAllPermIds(nodes) {
+          const ids = [];
+          (nodes || []).forEach(n => {
+            if (Array.isArray(n.key)) ids.push(...n.key);
+            if (n.children) ids.push(...extractAllPermIds(n.children));
+          });
+          return ids;
+        }
+
+        async function assignRoleFunctionPermissions() {
+          if (!selectedRole.value) return;
+          if (selectedRightMenuKeys.value.length === 0) {
+            showToast('Vui lòng chọn ít nhất một chức năng bên phải để cấp quyền', 'warning');
+            return;
+          }
+          isSavingRoleTree.value = true;
+          try {
+            const leftIds = extractAllPermIds(roleTreeLeft.value);
+            const rightSelectedNodes = roleTreeRight.value.flatMap(mod =>
+              (mod.children || []).filter(c => selectedRightMenuKeys.value.includes(c.key))
+            );
+            const rightIds = extractAllPermIds(rightSelectedNodes);
+            const allIds = [...new Set([...leftIds, ...rightIds])];
+            const res = await axios.post('/api/nhom-nguoidung/assign-permissions', {
+              stationId: selectedRoleStationId.value,
+              roleId: selectedRole.value.roleId,
+              permissionIds: allIds
+            });
+            if (res.data.success) {
+              showToast('Phân quyền chức năng thành công!', 'success');
+              await loadRoleTreeData(selectedRole.value.roleId);
+              selectedRightMenuKeys.value = [];
+            } else {
+              throw new Error(res.data.message);
+            }
+          } catch (err) {
+            showToast('Lỗi phân quyền: ' + (err.response?.data?.message || err.message), 'error');
+          } finally {
+            isSavingRoleTree.value = false;
+          }
+        }
+
+        async function removeRoleFunctionPermissions() {
+          if (!selectedRole.value) return;
+          if (selectedLeftMenuKeys.value.length === 0) {
+            showToast('Vui lòng chọn ít nhất một chức năng bên trái để thu hồi', 'warning');
+            return;
+          }
+          isSavingRoleTree.value = true;
+          try {
+            const leftSelectedNodes = roleTreeLeft.value.flatMap(mod =>
+              (mod.children || []).filter(c => selectedLeftMenuKeys.value.includes(c.key))
+            );
+            const removeIds = extractAllPermIds(leftSelectedNodes);
+            const leftIds = extractAllPermIds(roleTreeLeft.value);
+            const keepIds = leftIds.filter(id => !removeIds.includes(id));
+            const res = await axios.post('/api/nhom-nguoidung/assign-permissions', {
+              stationId: selectedRoleStationId.value,
+              roleId: selectedRole.value.roleId,
+              permissionIds: keepIds
+            });
+            if (res.data.success) {
+              showToast('Thu hồi quyền chức năng thành công!', 'success');
+              await loadRoleTreeData(selectedRole.value.roleId);
+              selectedLeftMenuKeys.value = [];
+            } else {
+              throw new Error(res.data.message);
+            }
+          } catch (err) {
+            showToast('Lỗi thu hồi quyền: ' + (err.response?.data?.message || err.message), 'error');
+          } finally {
+            isSavingRoleTree.value = false;
+          }
+        }
+
+        async function setRoleDefaultScreen(screenId) {
+          if (!selectedRole.value || !screenId) return;
+          const nextId = roleDefaultScreenId.value === screenId ? null : screenId;
+          roleDefaultScreenId.value = nextId;
+          if (nextId) {
+            try {
+              const res = await axios.put('/api/nhom-nguoidung/default-screen', {
+                stationId: selectedRoleStationId.value,
+                roleId: selectedRole.value.roleId,
+                screenId: nextId
+              });
+              if (res.data.success) {
+                showToast('Đã đặt màn hình mặc định thành công!', 'success');
+              } else {
+                showToast(res.data.message || 'Không thể đặt màn hình mặc định', 'warning');
+              }
+            } catch (err) {
+              showToast('Lỗi đặt màn hình mặc định: ' + (err.response?.data?.message || err.message), 'error');
+            }
+          }
+        }
+
+        async function loadRoleActionsData(roleId) {
+          if (!roleId) return;
+          isLoadingRoleActions.value = true;
+          roleActionData.value = [];
+          roleActionForm.value = {};
+          try {
+            const res = await axios.get('/api/nhom-nguoidung/action-permissions', {
+              params: {
+                stationId: selectedRoleStationId.value,
+                roleId,
+                moduleId: roleActionModuleFilter.value || undefined,
+                menuItemTitle: roleActionSearch.value || undefined
+              }
+            });
+            if (res.data.success) {
+              roleActionData.value = res.data.data || [];
+              const form = {};
+              roleActionData.value.forEach(mod =>
+                (mod.menuTree || []).forEach(menu =>
+                  (menu.permissions || []).forEach(p => {
+                    form[p.permissionId] = !!p.check;
+                  })
+                )
+              );
+              roleActionForm.value = form;
+            }
+          } catch (err) {
+            showToast('Lỗi tải phân quyền thao tác: ' + (err.response?.data?.message || err.message), 'error');
+          } finally {
+            isLoadingRoleActions.value = false;
+            nextTick(() => refreshIcons());
+          }
+        }
+
+        function getActionPermId(menuItem, accessType) {
+          const perm = (menuItem.permissions || []).find(p => p.accessType === accessType);
+          return perm ? perm.permissionId : null;
+        }
+
+        function toggleRowAllActionPerms(menuItem, checked) {
+          (menuItem.permissions || []).forEach(p => {
+            roleActionForm.value[p.permissionId] = checked;
+          });
+        }
+
+        async function saveRoleActionsData() {
+          if (!selectedRole.value) return;
+          isSavingRoleActions.value = true;
+          try {
+            const form = roleActionForm.value;
+            const permissionIds = Object.keys(form).filter(k => form[k]).map(Number).filter(Boolean);
+            const res = await axios.post('/api/nhom-nguoidung/assign-permissions', {
+              stationId: selectedRoleStationId.value,
+              roleId: selectedRole.value.roleId,
+              permissionIds
+            });
+            if (res.data.success) {
+              showToast('Lưu phân quyền thao tác thành công!', 'success');
+            } else {
+              throw new Error(res.data.message);
+            }
+          } catch (err) {
+            showToast('Lỗi lưu phân quyền thao tác: ' + (err.response?.data?.message || err.message), 'error');
+          } finally {
+            isSavingRoleActions.value = false;
+          }
+        }
+
+        async function loadRoleCommonData(roleId) {
+          if (!roleId) return;
+          isLoadingRoleCommon.value = true;
+          roleCommonAssigned.value = [];
+          roleCommonUnassigned.value = [];
+          try {
+            const res = await axios.get('/api/nhom-nguoidung/common-screens', {
+              params: { stationId: selectedRoleStationId.value, roleId }
+            });
+            if (res.data.success) {
+              roleCommonAssigned.value = res.data.assigned || [];
+              roleCommonUnassigned.value = res.data.unassigned || [];
+            }
+          } catch (err) {
+            showToast('Lỗi tải chức năng chung: ' + (err.response?.data?.message || err.message), 'error');
+          } finally {
+            isLoadingRoleCommon.value = false;
+            nextTick(() => refreshIcons());
+          }
+        }
+
+        async function saveRoleCommonData(action) {
+          if (!selectedRole.value) return;
+          isSavingRoleCommon.value = true;
+          try {
+            let permissionIds = [];
+            if (action === 'assign') {
+              const assignedPerms = roleCommonAssigned.value.flatMap(s => (s.permissions || []).map(p => p.permissionId));
+              const selectedRightUnassigned = roleCommonUnassigned.value.filter(s => selectedCommonRightIds.value.includes(s.id));
+              const newPerms = selectedRightUnassigned.flatMap(s => (s.permissions || []).map(p => p.permissionId));
+              permissionIds = [...new Set([...assignedPerms, ...newPerms])];
+            } else {
+              const keepAssigned = roleCommonAssigned.value.filter(s => !selectedCommonLeftIds.value.includes(s.id));
+              permissionIds = keepAssigned.flatMap(s => (s.permissions || []).map(p => p.permissionId));
+            }
+            const res = await axios.post('/api/nhom-nguoidung/assign-common-screens', {
+              stationId: selectedRoleStationId.value,
+              roleId: selectedRole.value.roleId,
+              permissionIds
+            });
+            if (res.data.success) {
+              showToast('Cập nhật chức năng chung thành công!', 'success');
+              await loadRoleCommonData(selectedRole.value.roleId);
+              selectedCommonLeftIds.value = [];
+              selectedCommonRightIds.value = [];
+            } else {
+              throw new Error(res.data.message);
+            }
+          } catch (err) {
+            showToast('Lỗi lưu chức năng chung: ' + (err.response?.data?.message || err.message), 'error');
+          } finally {
+            isSavingRoleCommon.value = false;
+          }
+        }
+
 
         // TAB 6: THỐNG KÊ & BIỂU ĐỒ KCB NGOẠI TRÚ
         // ==========================================
@@ -18777,7 +19929,62 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
           removeMenuDisableRule,
           formatMenuTabJson,
           runMenuUpdate,
-          downloadMenuExcel
+          downloadMenuExcel,
+          // Nhóm người dùng & phân quyền
+          selectedRoleStationId,
+          roleList,
+          isLoadingRoles,
+          roleFilterCode,
+          roleFilterName,
+          roleFilterDesc,
+          filteredRoles,
+          selectedRole,
+          activeRoleDropdownId,
+          roleFormMode,
+          roleForm,
+          isSavingRoleForm,
+          roleOpenTabs,
+          roleActiveTab,
+          departmentGroupList,
+          roleTreeLeft,
+          roleTreeRight,
+          isLoadingRoleTree,
+          isSavingRoleTree,
+          selectedLeftMenuKeys,
+          selectedRightMenuKeys,
+          roleDefaultScreenId,
+          roleActionData,
+          isLoadingRoleActions,
+          isSavingRoleActions,
+          roleActionForm,
+          roleActionModuleFilter,
+          roleActionSearch,
+          roleCommonAssigned,
+          roleCommonUnassigned,
+          isLoadingRoleCommon,
+          isSavingRoleCommon,
+          selectedCommonLeftIds,
+          selectedCommonRightIds,
+          loadRolesData,
+          loadDepartmentGroups,
+          onSelectRole,
+          startAddRole,
+          startEditRole,
+          cancelRoleForm,
+          saveRoleForm,
+          confirmDeleteRole,
+          openRoleTab,
+          closeRoleSubTab,
+          loadRoleTreeData,
+          assignRoleFunctionPermissions,
+          removeRoleFunctionPermissions,
+          setRoleDefaultScreen,
+          loadRoleActionsData,
+          getActionPermId,
+          toggleRowAllActionPerms,
+          saveRoleActionsData,
+          loadRoleCommonData,
+          saveRoleCommonData
         };
       }
     }).mount('#app');

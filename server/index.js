@@ -18,6 +18,7 @@ const tonDauThuocRoutes = require('./routes/tonDauThuocRoutes');
 const thongBaoRoutes = require('./routes/thongBaoRoutes');
 const phongSuDungKhoRoutes = require('./routes/phongSuDungKhoRoutes');
 const cauHinhMenuRoutes = require('./routes/cauHinhMenuRoutes');
+const nhomNguoiDungRoutes = require('./routes/nhomNguoiDungRoutes');
 
 const app = express();
 
@@ -55,6 +56,7 @@ app.use('/api/tondau-thuoc', tonDauThuocRoutes);
 app.use('/api/thongbao', thongBaoRoutes);
 app.use('/api/phong-su-dung-kho', phongSuDungKhoRoutes);
 app.use('/api/cauhinh-menu', cauHinhMenuRoutes);
+app.use('/api/nhom-nguoidung', nhomNguoiDungRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

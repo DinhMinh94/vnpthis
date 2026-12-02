@@ -4,6 +4,41 @@ const XLSX = require('xlsx');
 const axios = require('axios');
 const db = require('./db');
 const hisService = require('./hisService');
+const { configureAxiosKeepAlive, runWithConcurrency } = require('./perfHelpers');
+
+configureAxiosKeepAlive();
+
+// Cache token HMIS trong RAM để tránh đăng nhập lại liên tục
+const hmisTokenCache = new Map();
+const pendingHmisLogins = new Map();
+const DEFAULT_TOKEN_TTL_MS = 15 * 60 * 1000; // 15 phút
+
+function getHmisCacheKey(station, gateway) {
+  return `${gateway}|${station?.username || ''}|${station?.password || ''}`;
+}
+
+function resolveTokenExpiryMs(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length === 3) {
+      const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+      if (payload && typeof payload.exp === 'number') {
+        const expMs = payload.exp * 1000 - 60 * 1000; // trừ hao 60s
+        if (expMs > Date.now()) {
+          return Math.min(expMs, Date.now() + 60 * 60 * 1000);
+        }
+      }
+    }
+  } catch (e) {}
+  return Date.now() + DEFAULT_TOKEN_TTL_MS;
+}
+
+function invalidateHmisToken(station) {
+  if (!station) return;
+  const targetUrl = station.url || db.getSettings().defaultHisUrl;
+  const gateway = hisService.resolveHmisGateway(targetUrl) || 'https://ytcs-gw.hmis.vn/api/';
+  hmisTokenCache.delete(getHmisCacheKey(station, gateway));
+}
 
 const CAUHINH_JSON_PATH = path.join(__dirname, '../../cauhinh_nghiepvu_full.json');
 const CAUHINH_EXCEL_PATH = path.join(__dirname, '../../CauHinh_NghiepVu_HMIS.xlsx');
@@ -105,44 +140,72 @@ function saveCauHinhToExcel(list) {
 }
 
 /**
- * Đăng nhập vào HMIS để lấy accessToken
+ * Đăng nhập vào HMIS để lấy accessToken (có cache theo phiên & gộp request đồng thời)
  */
-async function loginToHmis(station) {
+async function loginToHmis(station, options = {}) {
   const targetUrl = station.url || db.getSettings().defaultHisUrl;
   const gateway = hisService.resolveHmisGateway(targetUrl) || 'https://ytcs-gw.hmis.vn/api/';
-  const loginUrl = `${gateway}authen/public/login`;
+  const cacheKey = getHmisCacheKey(station, gateway);
 
-  const regionsToTry = ['region2', 'region1'];
-  for (const reg of regionsToTry) {
-    try {
-      const res = await axios.post(
-        loginUrl,
-        { username: station.username, password: station.password },
-        {
-          timeout: 10000,
-          headers: {
-            'Content-Type': 'application/json',
-            'region-code': reg,
-            'Origin': targetUrl.replace(/\/$/, ''),
-            'Referer': targetUrl,
-            'User-Agent': 'Mozilla/5.0'
-          },
-          validateStatus: () => true
-        }
-      );
-
-      if (res.status === 200 && res.data?.code === 200 && res.data?.data?.accessToken) {
-        return {
-          token: res.data.data.accessToken,
-          region: reg,
-          gateway,
-          targetUrl
-        };
-      }
-    } catch (e) {}
+  if (!options.forceRefresh) {
+    const cached = hmisTokenCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.auth;
+    }
+  } else {
+    hmisTokenCache.delete(cacheKey);
   }
 
-  throw new Error('Đăng nhập thất bại vào cổng HMIS');
+  if (pendingHmisLogins.has(cacheKey)) {
+    return pendingHmisLogins.get(cacheKey);
+  }
+
+  const loginPromise = (async () => {
+    const loginUrl = `${gateway}authen/public/login`;
+    const regionsToTry = ['region2', 'region1'];
+    for (const reg of regionsToTry) {
+      try {
+        const res = await axios.post(
+          loginUrl,
+          { username: station.username, password: station.password },
+          {
+            timeout: 10000,
+            headers: {
+              'Content-Type': 'application/json',
+              'region-code': reg,
+              'Origin': targetUrl.replace(/\/$/, ''),
+              'Referer': targetUrl,
+              'User-Agent': 'Mozilla/5.0'
+            },
+            validateStatus: () => true
+          }
+        );
+
+        if (res.status === 200 && res.data?.code === 200 && res.data?.data?.accessToken) {
+          const auth = {
+            token: res.data.data.accessToken,
+            region: reg,
+            gateway,
+            targetUrl
+          };
+          hmisTokenCache.set(cacheKey, {
+            auth,
+            expiresAt: resolveTokenExpiryMs(auth.token)
+          });
+          return auth;
+        }
+      } catch (e) {}
+    }
+
+    throw new Error('Đăng nhập thất bại vào cổng HMIS');
+  })();
+
+  pendingHmisLogins.set(cacheKey, loginPromise);
+  try {
+    return await loginPromise;
+  } finally {
+    pendingHmisLogins.delete(cacheKey);
+  }
 }
 
 /**
@@ -211,11 +274,10 @@ function resolveStationCode5Digits(station) {
  */
 async function updateParamForStations(stationIds, maCauHinh, paramKey, paramValue, extraMeta = {}) {
   const stations = stationIds.map(id => db.getStationById(id, true)).filter(Boolean);
-  const results = [];
   let capturedOldValue;
   const useStationCode = Boolean(extraMeta?.useStationCode) || paramValue === '{{MA_CSKCB}}';
 
-  for (const station of stations) {
+  const results = await runWithConcurrency(stations, 6, async (station) => {
     const startTime = Date.now();
     try {
       const stationCode = resolveStationCode5Digits(station);
@@ -285,7 +347,7 @@ async function updateParamForStations(stationIds, maCauHinh, paramKey, paramValu
         const msg = stationOldValue 
           ? `Đã cập nhật ${paramKey}: "${stationOldValue}" ➔ "${resolvedValue}"`
           : `Đã cập nhật ${paramKey} = "${resolvedValue}"`;
-        results.push({
+        return {
           id: station.id,
           code: stationCode,
           name: station.name,
@@ -295,12 +357,12 @@ async function updateParamForStations(stationIds, maCauHinh, paramKey, paramValu
           oldValue: stationOldValue,
           newValue: String(resolvedValue),
           duration: Date.now() - startTime
-        });
+        };
       } else {
         throw new Error(updateRes.data?.message || 'Lỗi phản hồi từ server HMIS');
       }
     } catch (err) {
-      results.push({
+      return {
         id: station.id,
         code: resolveStationCode5Digits(station),
         name: station.name,
@@ -308,9 +370,9 @@ async function updateParamForStations(stationIds, maCauHinh, paramKey, paramValu
         success: false,
         message: err.message,
         duration: Date.now() - startTime
-      });
+      };
     }
-  }
+  });
 
   const successCount = results.filter(r => r.success).length;
   const failedCount = results.length - successCount;
@@ -382,5 +444,6 @@ module.exports = {
   getCachedCauHinh,
   refreshCauHinhFromHmis,
   updateParamForStations,
-  loginToHmis
+  loginToHmis,
+  invalidateHmisToken
 };

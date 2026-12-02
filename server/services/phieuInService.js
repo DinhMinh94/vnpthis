@@ -4,6 +4,7 @@ const axios = require('axios');
 const db = require('./db');
 const hisService = require('./hisService');
 const cauhinhService = require('./cauhinhService');
+const { runWithConcurrency } = require('./perfHelpers');
 
 const PHIEUIN_CACHE_FILE = path.join(__dirname, '../../data/phieuin_baocao_cache.json');
 const CONFIG_FILE = path.join(__dirname, '../../data/phieuin_config.json');
@@ -148,10 +149,9 @@ async function fetchPhieuInFromHmis(stationId = null, customSearchPath = null) {
  */
 async function updatePhieuInForStations(stationIds, reportData) {
   const stations = stationIds.map(id => db.getStationById(id, true)).filter(Boolean);
-  const results = [];
   let capturedOldTrangThai;
 
-  for (const station of stations) {
+  const results = await runWithConcurrency(stations, 6, async (station) => {
     const startTime = Date.now();
     try {
       const auth = await cauhinhService.loginToHmis(station);
@@ -240,7 +240,7 @@ async function updatePhieuInForStations(stationIds, reportData) {
         const msg = stationOldTrangThai 
           ? `Đã lưu thành công (Trạng thái: "${stationOldTrangThai}" ➔ "${statusText}")`
           : `Đã lưu thành công (${statusText})`;
-        results.push({
+        return {
           id: station.id,
           name: station.name,
           username: station.username,
@@ -249,21 +249,21 @@ async function updatePhieuInForStations(stationIds, reportData) {
           oldValue: stationOldTrangThai,
           newValue: statusText,
           duration: Date.now() - startTime
-        });
+        };
       } else {
         throw new Error(updateRes.data?.message || `Lỗi phản hồi HTTP ${updateRes.status}`);
       }
     } catch (err) {
-      results.push({
+      return {
         id: station.id,
         name: station.name,
         username: station.username,
         success: false,
         message: err.message,
         duration: Date.now() - startTime
-      });
+      };
     }
-  }
+  });
 
   const successCount = results.filter(r => r.success).length;
   const failedCount = results.length - successCount;

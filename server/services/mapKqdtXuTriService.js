@@ -10,6 +10,7 @@
 
 const axios = require('axios');
 const XLSX = require('xlsx');
+const { runWithConcurrency } = require('./perfHelpers');
 const db = require('./db');
 const cauhinhService = require('./cauhinhService');
 
@@ -342,12 +343,11 @@ async function batchAddXuTriAllStations(options = {}) {
     throw new Error('Vui lòng chọn ít nhất 1 xử trí ngoại trú hoặc xử trí điều trị');
   }
 
-  const results = [];
   let totalAssigned = 0;
   let totalSkipped = 0;
   let totalErrors = 0;
 
-  for (const station of targetStations) {
+  const results = await runWithConcurrency(targetStations, 6, async (station) => {
     const stationRes = {
       stationId: station.id,
       stationCode: station.code,
@@ -362,8 +362,7 @@ async function batchAddXuTriAllStations(options = {}) {
     if (!station.username || !station.password) {
       stationRes.status = 'skipped';
       stationRes.message = 'Chưa cấu hình tài khoản trạm';
-      results.push(stationRes);
-      continue;
+      return stationRes;
     }
 
     try {
@@ -444,16 +443,16 @@ async function batchAddXuTriAllStations(options = {}) {
 
       stationRes.status = stationRes.errorCount === 0 ? 'success' : (stationRes.assignedCount > 0 ? 'partial' : 'error');
       stationRes.message = `Đã thêm ${stationRes.assignedCount} xử trí, bỏ qua ${stationRes.skippedCount} (đã có), lỗi ${stationRes.errorCount}`;
-      results.push(stationRes);
+      return stationRes;
 
     } catch (err) {
       stationRes.status = 'error';
       stationRes.message = err.message;
       stationRes.errorCount++;
       totalErrors++;
-      results.push(stationRes);
+      return stationRes;
     }
-  }
+  });
 
   return {
     success: true,

@@ -4,6 +4,7 @@ const axios = require('axios');
 const db = require('./db');
 const cauhinhService = require('./cauhinhService');
 const logService = require('./logService');
+const { runWithConcurrency } = require('./perfHelpers');
 
 const CAUHINH_GIAODIEN_CACHE_FILE = path.join(__dirname, '../../data/cauhinh_giaodien_cache.json');
 
@@ -146,10 +147,9 @@ async function updateGiaoDienForStations({ stationIds = [], targetScope = 'selec
     throw new Error('Không có trạm y tế nào được chọn để áp dụng cấu hình');
   }
 
-  const results = [];
   const oldValuesByStation = {};
 
-  for (const station of targetStations) {
+  const results = await runWithConcurrency(targetStations, 6, async (station) => {
     const startTime = Date.now();
     try {
       const auth = await cauhinhService.loginToHmis(station);
@@ -220,7 +220,7 @@ async function updateGiaoDienForStations({ stationIds = [], targetScope = 'selec
       });
 
       if (updateRes.status === 200 && (updateRes.data?.code === 0 || updateRes.data?.code === 200)) {
-        results.push({
+        return {
           id: station.id,
           name: station.name,
           username: station.username,
@@ -228,12 +228,12 @@ async function updateGiaoDienForStations({ stationIds = [], targetScope = 'selec
           success: true,
           message: updateRes.data?.message || 'Cập nhật thành công',
           duration: Date.now() - startTime
-        });
+        };
       } else {
         throw new Error(updateRes.data?.message || 'Lỗi cập nhật từ máy chủ HMIS');
       }
     } catch (err) {
-      results.push({
+      return {
         id: station.id,
         name: station.name,
         username: station.username,
@@ -241,9 +241,9 @@ async function updateGiaoDienForStations({ stationIds = [], targetScope = 'selec
         success: false,
         message: err.message,
         duration: Date.now() - startTime
-      });
+      };
     }
-  }
+  });
 
   const successCount = results.filter(r => r.success).length;
   const failedCount = results.length - successCount;

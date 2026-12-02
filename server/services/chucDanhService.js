@@ -4,6 +4,7 @@ const axios = require('axios');
 const db = require('./db');
 const hisService = require('./hisService');
 const cauhinhService = require('./cauhinhService');
+const { runWithConcurrency } = require('./perfHelpers');
 
 const CHUCDANH_CACHE_FILE = path.join(__dirname, '../../data/chucdanh_kyso_cache.json');
 const CONFIG_FILE = path.join(__dirname, '../../data/chucdanh_config.json');
@@ -114,9 +115,8 @@ async function createChucDanhForStations(stationIds, titleData, updateIfExists =
   const desc = titleData.description !== undefined && titleData.description !== null ? String(titleData.description).trim() : null;
 
   const stations = stationIds.map(id => db.getStationById(id, true)).filter(Boolean);
-  const results = [];
 
-  for (const station of stations) {
+  const results = await runWithConcurrency(stations, 6, async (station) => {
     const startTime = Date.now();
     try {
       const auth = await cauhinhService.loginToHmis(station);
@@ -141,7 +141,7 @@ async function createChucDanhForStations(stationIds, titleData, updateIfExists =
 
       if (existingItem) {
         if (!updateIfExists) {
-          results.push({
+          return {
             id: station.id,
             name: station.name,
             username: station.username,
@@ -149,8 +149,7 @@ async function createChucDanhForStations(stationIds, titleData, updateIfExists =
             isExisting: true,
             message: `Mã "${code}" đã tồn tại trên trạm này`,
             duration: Date.now() - startTime
-          });
-          continue;
+          };
         }
 
         // Đã có -> Cập nhật tên và mô tả
@@ -175,7 +174,7 @@ async function createChucDanhForStations(stationIds, titleData, updateIfExists =
         });
 
         if (updateRes.status === 200 && (updateRes.data?.code === 0 || updateRes.data?.code === 200)) {
-          results.push({
+          return {
             id: station.id,
             name: station.name,
             username: station.username,
@@ -183,7 +182,7 @@ async function createChucDanhForStations(stationIds, titleData, updateIfExists =
             isUpdated: true,
             message: `Đã cập nhật chức danh "${code} - ${name}" thành công`,
             duration: Date.now() - startTime
-          });
+          };
         } else {
           throw new Error(updateRes.data?.message || `Lỗi cập nhật HTTP ${updateRes.status}`);
         }
@@ -209,7 +208,7 @@ async function createChucDanhForStations(stationIds, titleData, updateIfExists =
         });
 
         if (createRes.status === 200 && (createRes.data?.code === 0 || createRes.data?.code === 200 || createRes.data?.data)) {
-          results.push({
+          return {
             id: station.id,
             name: station.name,
             username: station.username,
@@ -217,22 +216,22 @@ async function createChucDanhForStations(stationIds, titleData, updateIfExists =
             isCreated: true,
             message: `Đã thêm mới chức danh "${code} - ${name}" thành công`,
             duration: Date.now() - startTime
-          });
+          };
         } else {
           throw new Error(createRes.data?.message || `Lỗi thêm mới HTTP ${createRes.status}`);
         }
       }
     } catch (err) {
-      results.push({
+      return {
         id: station.id,
         name: station.name,
         username: station.username,
         success: false,
         message: err.message,
         duration: Date.now() - startTime
-      });
+      };
     }
-  }
+  });
 
   // Tự động thêm vào file cache cục bộ nếu thêm thành công ít nhất 1 trạm
   try {
@@ -292,9 +291,8 @@ async function deleteChucDanhForStations(stationIds, titleCode) {
   const code = String(titleCode).trim();
 
   const stations = stationIds.map(id => db.getStationById(id, true)).filter(Boolean);
-  const results = [];
 
-  for (const station of stations) {
+  const results = await runWithConcurrency(stations, 6, async (station) => {
     const startTime = Date.now();
     try {
       const auth = await cauhinhService.loginToHmis(station);
@@ -318,15 +316,14 @@ async function deleteChucDanhForStations(stationIds, titleCode) {
       }
 
       if (!targetItem) {
-        results.push({
+        return {
           id: station.id,
           name: station.name,
           username: station.username,
           success: true,
           message: `Không tìm thấy mã "${code}" trên trạm (đã sạch)`,
           duration: Date.now() - startTime
-        });
-        continue;
+        };
       }
 
       // Gửi DELETE
@@ -343,28 +340,28 @@ async function deleteChucDanhForStations(stationIds, titleCode) {
       });
 
       if (delRes.status === 200 && (delRes.data?.code === 0 || delRes.data?.code === 200)) {
-        results.push({
+        return {
           id: station.id,
           name: station.name,
           username: station.username,
           success: true,
           message: `Đã xóa mã "${code}" thành công`,
           duration: Date.now() - startTime
-        });
+        };
       } else {
         throw new Error(delRes.data?.message || `Lỗi xóa HTTP ${delRes.status}`);
       }
     } catch (err) {
-      results.push({
+      return {
         id: station.id,
         name: station.name,
         username: station.username,
         success: false,
         message: err.message,
         duration: Date.now() - startTime
-      });
+      };
     }
-  }
+  });
 
   const successCount = results.filter(r => r.success).length;
   const failedCount = results.filter(r => !r.success).length;

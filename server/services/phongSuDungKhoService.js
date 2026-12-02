@@ -8,6 +8,7 @@ const XLSX = require('xlsx');
 const db = require('./db');
 const cauhinhService = require('./cauhinhService');
 const logService = require('./logService');
+const { runWithConcurrency } = require('./perfHelpers');
 
 /**
  * Tạo headers xác thực với cổng HMIS Gateway
@@ -409,12 +410,11 @@ async function batchCreateForStations(options = {}) {
     : null;
   const skipDuplicates = options.skipDuplicates !== false;
 
-  const results = [];
   let totalAdded = 0;
   let totalSkipped = 0;
   let totalErrors = 0;
 
-  for (const station of targetStations) {
+  const results = await runWithConcurrency(targetStations, 6, async (station) => {
     const startTime = Date.now();
     try {
       const stData = await getStationData(station.id);
@@ -468,7 +468,7 @@ async function batchCreateForStations(options = {}) {
 
       if (exists && skipDuplicates) {
         totalSkipped++;
-        results.push({
+        return {
           stationId: station.id,
           stationCode: station.code,
           stationName: station.name,
@@ -477,8 +477,7 @@ async function batchCreateForStations(options = {}) {
           skipped: 1,
           message: 'Đã có sẵn cấu hình này trên trạm (bỏ qua)',
           duration: Date.now() - startTime
-        });
-        continue;
+        };
       }
 
       await createStationConfig(station.id, {
@@ -492,7 +491,7 @@ async function batchCreateForStations(options = {}) {
       });
 
       totalAdded++;
-      results.push({
+      return {
         stationId: station.id,
         stationCode: station.code,
         stationName: station.name,
@@ -501,10 +500,10 @@ async function batchCreateForStations(options = {}) {
         skipped: 0,
         message: `Đã thêm cấu hình với kho [${matchedKho ? matchedKho.tenKho : 'Không chọn kho'}]`,
         duration: Date.now() - startTime
-      });
+      };
     } catch (err) {
       totalErrors++;
-      results.push({
+      return {
         stationId: station.id,
         stationCode: station.code,
         stationName: station.name,
@@ -513,9 +512,9 @@ async function batchCreateForStations(options = {}) {
         skipped: 0,
         message: err.message,
         duration: Date.now() - startTime
-      });
+      };
     }
-  }
+  });
 
   return {
     totalStations: targetStations.length,

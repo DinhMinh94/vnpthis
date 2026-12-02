@@ -2,6 +2,7 @@ const axios = require('axios');
 const db = require('./db');
 const cauhinhService = require('./cauhinhService');
 const logService = require('./logService');
+const { runWithConcurrency } = require('./perfHelpers');
 
 /**
  * Lấy toàn bộ dữ liệu nhân viên, tài khoản, nhóm quyền và chức danh ký số của 1 trạm
@@ -351,13 +352,13 @@ async function batchAssignNhanVien(batchParams) {
     throw new Error('Vui lòng chọn ít nhất 1 trạm y tế');
   }
 
-  const results = [];
   let totalUpdated = 0;
   let totalErrors = 0;
 
-  for (const sId of stationIds) {
+  const perStationResults = await runWithConcurrency(stationIds, 6, async (sId) => {
     const station = db.getStationById(sId, true);
-    if (!station || !station.username || !station.password) continue;
+    if (!station || !station.username || !station.password) return [];
+    const stationResults = [];
 
     try {
       const auth = await cauhinhService.loginToHmis(station);
@@ -437,7 +438,7 @@ async function batchAssignNhanVien(batchParams) {
 
           if (putRes.status === 200 && (putRes.data?.code === 0 || putRes.data?.code === 200 || putRes.data?.data)) {
             totalUpdated++;
-            results.push({
+            stationResults.push({
               stationName: station.name,
               stationCode: station.code,
               username: u.username,
@@ -447,7 +448,7 @@ async function batchAssignNhanVien(batchParams) {
             });
           } else {
             totalErrors++;
-            results.push({
+            stationResults.push({
               stationName: station.name,
               stationCode: station.code,
               username: u.username,
@@ -457,7 +458,7 @@ async function batchAssignNhanVien(batchParams) {
           }
         } catch (errUser) {
           totalErrors++;
-          results.push({
+          stationResults.push({
             stationName: station.name,
             stationCode: station.code,
             username: u.username,
@@ -468,14 +469,17 @@ async function batchAssignNhanVien(batchParams) {
       }
     } catch (errStation) {
       totalErrors++;
-      results.push({
+      stationResults.push({
         stationName: station.name,
         stationCode: station.code,
         status: 'failed',
         error: errStation.message
       });
     }
-  }
+    return stationResults;
+  });
+
+  const results = perStationResults.flat();
 
   // Ghi log hệ thống
   try {

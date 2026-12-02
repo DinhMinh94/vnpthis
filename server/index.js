@@ -2,6 +2,9 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const config = require('./config/config');
+const { configureAxiosKeepAlive } = require('./services/perfHelpers');
+
+configureAxiosKeepAlive();
 const stationRoutes = require('./routes/stationRoutes');
 const settingRoutes = require('./routes/settingRoutes');
 const thuocRoutes = require('./routes/thuocRoutes');

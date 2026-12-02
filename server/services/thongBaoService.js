@@ -5,6 +5,7 @@ const db = require('./db');
 const hisService = require('./hisService');
 const cauhinhService = require('./cauhinhService');
 const logService = require('./logService');
+const { runWithConcurrency } = require('./perfHelpers');
 
 const THONGBAO_CACHE_FILE = path.join(__dirname, '../../data/thongbao_cache.json');
 
@@ -138,10 +139,9 @@ async function broadcastThongBaoToStations(stationIds, thongBaoData) {
   }
 
   const stations = stationIds.map(id => db.getStationById(id, true)).filter(Boolean);
-  const results = [];
   const ngayDang = thongBaoData.ngayDang && thongBaoData.ngayDang.trim() ? thongBaoData.ngayDang.trim() : formatCurrentDateTime();
 
-  for (const station of stations) {
+  const results = await runWithConcurrency(stations, 6, async (station) => {
     const startTime = Date.now();
     try {
       const auth = await cauhinhService.loginToHmis(station);
@@ -209,7 +209,7 @@ async function broadcastThongBaoToStations(stationIds, thongBaoData) {
       }
 
       if (res.status === 200 && (res.data?.code === 0 || res.data?.code === 200 || res.data?.data)) {
-        results.push({
+        return {
           id: station.id,
           name: station.name,
           username: station.username,
@@ -217,28 +217,28 @@ async function broadcastThongBaoToStations(stationIds, thongBaoData) {
           action: action === 'update' ? 'Cập nhật' : 'Tạo mới',
           message: action === 'update' ? 'Đã cập nhật thông báo thành công' : 'Đã phát thông báo mới thành công',
           timeMs: Date.now() - startTime
-        });
+        };
       } else {
-        results.push({
+        return {
           id: station.id,
           name: station.name,
           username: station.username,
           success: false,
           message: res.data?.message || `Lỗi cổng HMIS (${res.status})`,
           timeMs: Date.now() - startTime
-        });
+        };
       }
     } catch (err) {
-      results.push({
+      return {
         id: station.id,
         name: station.name,
         username: station.username,
         success: false,
         message: err.response?.data?.message || err.message,
         timeMs: Date.now() - startTime
-      });
+      };
     }
-  }
+  });
 
   const successCount = results.filter(r => r.success).length;
   const failedCount = results.length - successCount;
@@ -303,9 +303,8 @@ async function deleteThongBaoForStations(stationIds, tieuDe) {
   }
 
   const stations = stationIds.map(id => db.getStationById(id, true)).filter(Boolean);
-  const results = [];
 
-  for (const station of stations) {
+  const results = await runWithConcurrency(stations, 6, async (station) => {
     const startTime = Date.now();
     try {
       const auth = await cauhinhService.loginToHmis(station);
@@ -329,15 +328,14 @@ async function deleteThongBaoForStations(stationIds, tieuDe) {
       }
 
       if (!targetItem) {
-        results.push({
+        return {
           id: station.id,
           name: station.name,
           username: station.username,
           success: true,
           message: 'Không tìm thấy thông báo này trên trạm (đã được dọn sạch trước đó)',
           timeMs: Date.now() - startTime
-        });
-        continue;
+        };
       }
 
       // Xóa thông báo DELETE common/thongbao/delete?id=...
@@ -354,35 +352,35 @@ async function deleteThongBaoForStations(stationIds, tieuDe) {
       });
 
       if (delRes.status === 200 && (delRes.data?.code === 0 || delRes.data?.code === 200)) {
-        results.push({
+        return {
           id: station.id,
           name: station.name,
           username: station.username,
           success: true,
           message: 'Đã xóa thông báo khỏi trạm thành công',
           timeMs: Date.now() - startTime
-        });
+        };
       } else {
-        results.push({
+        return {
           id: station.id,
           name: station.name,
           username: station.username,
           success: false,
           message: delRes.data?.message || `Lỗi xóa thông báo (${delRes.status})`,
           timeMs: Date.now() - startTime
-        });
+        };
       }
     } catch (err) {
-      results.push({
+      return {
         id: station.id,
         name: station.name,
         username: station.username,
         success: false,
         message: err.response?.data?.message || err.message,
         timeMs: Date.now() - startTime
-      });
+      };
     }
-  }
+  });
 
   const successCount = results.filter(r => r.success).length;
   const failedCount = results.length - successCount;

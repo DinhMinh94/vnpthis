@@ -7,6 +7,7 @@ const axios = require('axios');
 const XLSX = require('xlsx');
 const db = require('./db');
 const cauhinhService = require('./cauhinhService');
+const { runWithConcurrency } = require('./perfHelpers');
 
 /**
  * Tạo headers xác thực với cổng HMIS Gateway
@@ -188,12 +189,11 @@ async function executeBatchAssignAllStations(options = {}) {
 
   const shouldClearBefore = options.clearBeforeAssign || options.clearBefore || false;
 
-  const results = [];
   let totalAssigned = 0;
   let totalSkipped = 0;
   let totalErrors = 0;
 
-  for (const station of targetStations) {
+  const results = await runWithConcurrency(targetStations, 6, async (station) => {
     const stationRes = {
       stationId: station.id,
       stationCode: station.code,
@@ -209,8 +209,7 @@ async function executeBatchAssignAllStations(options = {}) {
       if (!station.username || !station.password) {
         stationRes.status = 'skipped_no_credentials';
         stationRes.message = 'Chưa cấu hình tài khoản trạm';
-        results.push(stationRes);
-        continue;
+        return stationRes;
       }
 
       const { auth, headers } = await getAuthHeaders(station);
@@ -312,8 +311,7 @@ async function executeBatchAssignAllStations(options = {}) {
       if (targetUsers.length === 0 || targetServices.length === 0 || targetRooms.length === 0) {
         stationRes.status = 'warning';
         stationRes.message = `Không đủ dữ liệu phân công (User: ${targetUsers.length}, DV: ${targetServices.length}, Phòng: ${targetRooms.length})`;
-        results.push(stationRes);
-        continue;
+        return stationRes;
       }
 
       // 5. TIẾN HÀNH MAP TẤT CẢ TỔ HỢP USER x DICHVU x PHONG
@@ -373,14 +371,14 @@ async function executeBatchAssignAllStations(options = {}) {
 
       stationRes.status = stationRes.errorCount === 0 ? 'success' : (stationRes.assignedCount > 0 ? 'partial' : 'error');
       stationRes.message = `Đã phân công ${stationRes.assignedCount} cặp, bỏ qua ${stationRes.skippedCount} (đã có), lỗi ${stationRes.errorCount}`;
-      results.push(stationRes);
+      return stationRes;
 
     } catch (stationErr) {
       stationRes.status = 'error';
       stationRes.message = stationErr.message;
-      results.push(stationRes);
+      return stationRes;
     }
-  }
+  });
 
   return {
     success: true,

@@ -15,6 +15,7 @@ const XLSX = require('xlsx');
 const db = require('./db');
 const cauhinhService = require('./cauhinhService');
 const logService = require('./logService');
+const { runWithConcurrency } = require('./perfHelpers');
 
 // Bộ nhớ đệm ngắn hạn theo trạm để lọc nhanh 2,920 chức năng menu
 const stationMenuCache = new Map();
@@ -417,14 +418,13 @@ async function executeMenuUpdateForStations(options = {}) {
     targetStations = allStations.filter(s => options.stationIds.includes(s.id) || options.stationIds.includes(s.code));
   }
 
-  const results = [];
   let willUpdateCount = 0;
   let updatedCount = 0;
   let unchangedCount = 0;
   let notFoundCount = 0;
   let errorCount = 0;
 
-  for (const station of targetStations) {
+  const results = await runWithConcurrency(targetStations, 6, async (station) => {
     const startTime = Date.now();
     try {
       const { auth, headers } = await getAuthHeaders(station);
@@ -467,7 +467,7 @@ async function executeMenuUpdateForStations(options = {}) {
 
       if (!matched) {
         notFoundCount++;
-        results.push({
+        return {
           stationId: station.id,
           stationCode: station.code,
           stationName: station.name,
@@ -476,8 +476,7 @@ async function executeMenuUpdateForStations(options = {}) {
           message: `Không tìm thấy menu mã "${origMa}" trong nhóm ${targetNhomId} trên trạm này (bỏ qua an toàn)`,
           diffs: [],
           duration: Date.now() - startTime
-        });
-        continue;
+        };
       }
 
       // Xác định subCha trên trạm này
@@ -531,7 +530,7 @@ async function executeMenuUpdateForStations(options = {}) {
 
       if (diffs.length === 0) {
         unchangedCount++;
-        results.push({
+        return {
           stationId: station.id,
           stationCode: station.code,
           stationName: station.name,
@@ -548,13 +547,12 @@ async function executeMenuUpdateForStations(options = {}) {
             stt: matched.stt
           },
           duration: Date.now() - startTime
-        });
-        continue;
+        };
       }
 
       if (dryRun) {
         willUpdateCount++;
-        results.push({
+        return {
           stationId: station.id,
           stationCode: station.code,
           stationName: station.name,
@@ -582,7 +580,7 @@ async function executeMenuUpdateForStations(options = {}) {
             excludedRoles: updatePayload.excludedRoles
           },
           duration: Date.now() - startTime
-        });
+        };
       } else {
         // CHẠY THẬT: Gửi lệnh PUT cập nhật bản ghi
         const putUrl = `${auth.gateway}common/cauhinhchucnang/update?id=${matched.id}`;
@@ -591,7 +589,7 @@ async function executeMenuUpdateForStations(options = {}) {
         if (putRes.status === 200 && (putRes.data?.code === 0 || putRes.data?.code === 200)) {
           updatedCount++;
           stationMenuCache.delete(station.id); // Xóa cache của trạm vừa sửa
-          results.push({
+          return {
             stationId: station.id,
             stationCode: station.code,
             stationName: station.name,
@@ -602,14 +600,14 @@ async function executeMenuUpdateForStations(options = {}) {
             diffs,
             oldSnapshot: matched,
             duration: Date.now() - startTime
-          });
+          };
         } else {
           throw new Error(putRes.data?.message || `Lỗi PUT cập nhật menu (HTTP ${putRes.status})`);
         }
       }
     } catch (err) {
       errorCount++;
-      results.push({
+      return {
         stationId: station.id,
         stationCode: station.code,
         stationName: station.name,
@@ -618,9 +616,9 @@ async function executeMenuUpdateForStations(options = {}) {
         message: err.message,
         diffs: [],
         duration: Date.now() - startTime
-      });
+      };
     }
-  }
+  });
 
   // Ghi nhật ký hệ thống khi chạy thật
   if (!dryRun) {

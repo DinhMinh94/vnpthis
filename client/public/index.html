@@ -2864,13 +2864,82 @@
             <div class="flex flex-wrap items-center gap-2.5">
               <div class="bg-black/30 backdrop-blur-sm rounded-2xl p-2 flex items-center space-x-2 border border-white/10">
                 <label class="text-xs font-bold text-amber-200 shrink-0 ml-1">Trạm Y Tế:</label>
-                <select v-model="selectedRoleStationId"
-                        @change="loadRolesData(selectedRoleStationId)"
-                        class="bg-amber-950/80 border border-amber-400/50 rounded-xl px-3 py-1.5 text-xs text-white font-bold focus:outline-none focus:ring-2 focus:ring-amber-300 max-w-[220px]">
-                  <option v-for="st in stations" :key="st.id" :value="st.id">
-                    {{ st.name }} ({{ st.code || st.username }})
-                  </option>
-                </select>
+                <div class="relative w-72 sm:w-[420px]">
+                  <div
+                    v-if="isRoleStationDropdownOpen"
+                    class="fixed inset-0 z-40"
+                    @click="isRoleStationDropdownOpen = false"
+                  ></div>
+
+                  <div
+                    @click="isRoleStationDropdownOpen = !isRoleStationDropdownOpen; isRoleStationDropdownOpen && nextTick(() => { refreshIcons(); $refs.roleStationSearchInput?.focus(); })"
+                    class="bg-white text-slate-900 text-xs font-bold rounded-xl px-3 py-2 border border-amber-300 shadow-xs flex items-center justify-between cursor-pointer hover:border-amber-400 select-none transition-all group relative z-40"
+                  >
+                    <div class="flex items-center space-x-1.5 truncate">
+                      <i data-lucide="search" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+                      <span class="truncate" :title="currentSelectedRoleStationObj ? '[' + (currentSelectedRoleStationObj.code || currentSelectedRoleStationObj.username) + '] ' + currentSelectedRoleStationObj.name : 'Tìm hoặc chọn trạm y tế...'">
+                        <template v-if="currentSelectedRoleStationObj">
+                          <span class="font-mono text-amber-700">[{{ currentSelectedRoleStationObj.code || currentSelectedRoleStationObj.username }}]</span>
+                          <span> {{ currentSelectedRoleStationObj.name }}</span>
+                        </template>
+                        <span v-else class="text-slate-400 font-normal italic">-- Tìm mã hoặc tên trạm --</span>
+                      </span>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-hover:text-amber-600 shrink-0 ml-1 transition-transform duration-200" :class="{ 'rotate-180': isRoleStationDropdownOpen }"></i>
+                  </div>
+
+                  <div
+                    v-if="isRoleStationDropdownOpen"
+                    class="absolute top-full left-0 right-0 mt-1.5 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50 text-slate-800"
+                    @click.stop
+                  >
+                    <div class="p-2.5 bg-slate-50 border-b border-slate-200">
+                      <div class="relative">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5"></i>
+                        <input
+                          type="text"
+                          ref="roleStationSearchInput"
+                          v-model="roleStationSearchQuery"
+                          placeholder="Gõ mã trạm (VD: 11017) hoặc tên trạm..."
+                          class="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none font-semibold text-slate-800"
+                          @keydown.esc="isRoleStationDropdownOpen = false"
+                          @keydown.enter.prevent="filteredRoleSelectorStations.length > 0 && selectRoleStationFromSearch(filteredRoleSelectorStations[0])"
+                        />
+                        <button
+                          v-if="roleStationSearchQuery"
+                          type="button"
+                          @click="roleStationSearchQuery = ''"
+                          class="absolute right-2.5 top-1.5 text-slate-400 hover:text-slate-600 text-xs cursor-pointer font-bold"
+                        >✕</button>
+                      </div>
+                      <div class="flex items-center justify-between mt-1.5 px-1 text-[10px] text-slate-500 font-semibold">
+                        <span>Tìm thấy: <strong class="text-amber-700">{{ filteredRoleSelectorStations.length }}</strong> / {{ stations.length }} trạm</span>
+                        <span class="text-slate-400 italic">Nhấp hoặc Enter để chọn</span>
+                      </div>
+                    </div>
+
+                    <div class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                      <div
+                        v-for="s in filteredRoleSelectorStations"
+                        :key="'role-st-' + s.id"
+                        @click="selectRoleStationFromSearch(s)"
+                        class="px-3.5 py-2 text-xs flex items-center justify-between hover:bg-amber-50 cursor-pointer transition-colors"
+                        :class="s.id === selectedRoleStationId ? 'bg-amber-50/90 text-amber-900 font-bold border-l-4 border-l-amber-600' : 'text-slate-700'"
+                      >
+                        <div class="flex items-center space-x-2 min-w-0">
+                          <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-amber-700 shrink-0 font-bold">
+                            {{ s.code || s.username || 'N/A' }}
+                          </span>
+                          <span class="truncate" :title="s.name">{{ s.name }}</span>
+                        </div>
+                        <i v-if="s.id === selectedRoleStationId" data-lucide="check" class="w-4 h-4 text-amber-600 shrink-0 ml-2"></i>
+                      </div>
+                      <div v-if="filteredRoleSelectorStations.length === 0" class="p-5 text-center text-slate-400 text-xs italic">
+                        Không tìm thấy trạm nào khớp với "{{ roleStationSearchQuery }}"
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <button @click="loadRolesData(selectedRoleStationId)"
@@ -18490,6 +18559,36 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
         // SUB-TAB 4 (STATIONS): QUẢN LÝ NHÓM NGƯỜI DÙNG & PHÂN QUYỀN (HMIS)
         // =========================================================================
         const selectedRoleStationId = ref('');
+        const isRoleStationDropdownOpen = ref(false);
+        const roleStationSearchQuery = ref('');
+
+        const currentSelectedRoleStationObj = computed(() => {
+          if (!selectedRoleStationId.value) return null;
+          return stations.value.find(s => s.id === selectedRoleStationId.value) || null;
+        });
+
+        const filteredRoleSelectorStations = computed(() => {
+          if (!roleStationSearchQuery.value || !roleStationSearchQuery.value.trim()) {
+            return stations.value;
+          }
+          const rawQ = roleStationSearchQuery.value.trim().toLowerCase();
+          const noAccentQ = rawQ.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          return stations.value.filter(s => {
+            const code = String(s.code || '').toLowerCase();
+            const name = String(s.name || '').toLowerCase();
+            const nameNoAccent = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const user = String(s.username || '').toLowerCase();
+            return code.includes(rawQ) || name.includes(rawQ) || nameNoAccent.includes(noAccentQ) || user.includes(rawQ);
+          });
+        });
+
+        function selectRoleStationFromSearch(st) {
+          if (!st) return;
+          selectedRoleStationId.value = st.id;
+          isRoleStationDropdownOpen.value = false;
+          roleStationSearchQuery.value = '';
+          loadRolesData(st.id);
+        }
         const roleList = ref([]);
         const isLoadingRoles = ref(false);
         const roleFilterCode = ref('');
@@ -20136,6 +20235,11 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
           downloadMenuExcel,
           // Nhóm người dùng & phân quyền
           selectedRoleStationId,
+          isRoleStationDropdownOpen,
+          roleStationSearchQuery,
+          currentSelectedRoleStationObj,
+          filteredRoleSelectorStations,
+          selectRoleStationFromSearch,
           roleList,
           isLoadingRoles,
           roleFilterCode,

@@ -272,9 +272,10 @@ async function updateUserPhanCong(stationId, userId, updateData = {}, specificPa
     auth2FA: (part === 'all' && updateData.auth2FA !== undefined) ? (updateData.auth2FA ? 1 : 0) : (base.auth2FA ?? 0),
     type2fa: updateData.type2fa || base.type2fa || null,
     company: { id: updateData.companyId || base.company?.id || 1 },
-    nhomNguoiDungs: roleIds.map(rId => ({ roleId: Number(rId) })),
+    nhomNguoiDungs: roleIds.map((rId, idx) => ({ stt: idx + 1, roleId: Number(rId) })),
     signTitles: signTitleIds.map(tId => ({ id: Number(tId) })),
-    adminRegion: 0
+    adminRegion: base.adminRegion != null ? 2 : 0,
+    tenantSubscriptions: base.tenantSubscriptions || []
   };
 
   const updateRes = await axios.put(`${auth.gateway}common/admuser/capnhat?id=${userId}`, payload, {
@@ -284,11 +285,57 @@ async function updateUserPhanCong(stationId, userId, updateData = {}, specificPa
   });
 
   if (updateRes.status === 200 && (updateRes.data?.code === 0 || updateRes.data?.code === 200 || updateRes.data?.data)) {
+    // Kiểm chứng lại dữ liệu thực tế trên HMIS sau khi lưu
+    let verifiedDetail = null;
+    try {
+      const verifyRes = await axios.get(`${auth.gateway}common/admuser/detail?id=${userId}`, {
+        headers,
+        timeout: 10000,
+        validateStatus: () => true
+      });
+      if (verifyRes.status === 200 && verifyRes.data?.data) {
+        verifiedDetail = verifyRes.data.data;
+      }
+    } catch (e) {}
+
+    const actualRoleIds = verifiedDetail
+      ? (verifiedDetail.nhomNguoiDungs || []).map(r => Number(r.roleId || r.id)).filter(Boolean)
+      : roleIds;
+    const actualSignTitleIds = verifiedDetail
+      ? (verifiedDetail.signTitles || []).map(t => Number(t.id)).filter(Boolean)
+      : signTitleIds;
+
+    const missingTitleIds = (part === 'all' || part === 'titles')
+      ? signTitleIds.filter(id => !actualSignTitleIds.includes(Number(id)))
+      : [];
+    const missingRoleIds = (part === 'all' || part === 'roles')
+      ? roleIds.filter(id => !actualRoleIds.includes(Number(id)))
+      : [];
+
+    if (missingTitleIds.length > 0 || missingRoleIds.length > 0) {
+      const reasons = [];
+      if (missingTitleIds.length > 0) reasons.push(`chức danh ID [${missingTitleIds.join(', ')}]`);
+      if (missingRoleIds.length > 0) reasons.push(`nhóm quyền ID [${missingRoleIds.join(', ')}]`);
+      const warnMsg = `HMIS trả về OK nhưng KHÔNG lưu được ${reasons.join(' và ')} (chức danh/nhóm này có thể không hợp lệ hoặc bị từ chối ngầm trên trạm).`;
+
+      return {
+        success: false,
+        partialSaved: true,
+        message: warnMsg,
+        data: updateRes.data?.data,
+        user: verifiedDetail || payload,
+        finalRoleIds: actualRoleIds,
+        finalSignTitleIds: actualSignTitleIds,
+        missingTitleIds,
+        missingRoleIds
+      };
+    }
+
     // Ghi log hệ thống
     const oldRolesStr = (oldDetail?.nhomNguoiDungs || []).map(r => r.roleName || r.roleCode || r.roleId).join(', ') || 'Chưa có';
     const oldTitlesStr = (oldDetail?.signTitles || []).map(t => t.titleName || t.titleCode || t.id).join(', ') || 'Chưa có';
-    const newRolesCount = roleIds.length;
-    const newTitlesCount = signTitleIds.length;
+    const newRolesCount = actualRoleIds.length;
+    const newTitlesCount = actualSignTitleIds.length;
 
     try {
       logService.logAction({
@@ -300,7 +347,7 @@ async function updateUserPhanCong(stationId, userId, updateData = {}, specificPa
         successCount: 1,
         failedCount: 0,
         oldValue: `Nhóm quyền cũ: [${oldRolesStr}] | Chức danh cũ: [${oldTitlesStr}]`,
-        newValue: `Nhóm quyền mới: [${roleIds.join(', ')}] | Chức danh mới: [${signTitleIds.join(', ')}]`,
+        newValue: `Nhóm quyền mới: [${actualRoleIds.join(', ')}] | Chức danh mới: [${actualSignTitleIds.join(', ')}]`,
         details: [
           {
             stationId: station.id,
@@ -321,9 +368,9 @@ async function updateUserPhanCong(stationId, userId, updateData = {}, specificPa
       success: true,
       message: updateRes.data?.message || 'Cập nhật phân công thành công!',
       data: updateRes.data?.data,
-      user: payload,
-      finalRoleIds: roleIds,
-      finalSignTitleIds: signTitleIds
+      user: verifiedDetail || payload,
+      finalRoleIds: actualRoleIds,
+      finalSignTitleIds: actualSignTitleIds
     };
   }
 
@@ -634,9 +681,10 @@ async function updateMultipleUsersPhanCong(stationId, userIds, updateData = {}, 
           : (base.auth2FA ?? 0),
         type2fa: base.type2fa || updateData.type2fa || null,
         company: { id: base.company?.id || updateData.companyId || 1 },
-        nhomNguoiDungs: finalRoleIds.map(rId => ({ roleId: Number(rId) })),
+        nhomNguoiDungs: finalRoleIds.map((rId, idx) => ({ stt: idx + 1, roleId: Number(rId) })),
         signTitles: finalSignTitleIds.map(tId => ({ id: Number(tId) })),
-        adminRegion: 0
+        adminRegion: base.adminRegion != null ? 2 : 0,
+        tenantSubscriptions: base.tenantSubscriptions || []
       };
 
       const updateRes = await axios.put(`${auth.gateway}common/admuser/capnhat?id=${numUserId}`, payload, {
@@ -646,15 +694,58 @@ async function updateMultipleUsersPhanCong(stationId, userIds, updateData = {}, 
       });
 
       if (updateRes.status === 200 && (updateRes.data?.code === 0 || updateRes.data?.code === 200 || updateRes.data?.data)) {
-        successCount++;
-        results.push({
-          userId: numUserId,
-          username: payload.username,
-          status: 'success',
-          user: payload,
-          finalRoleIds,
-          finalSignTitleIds
-        });
+        // Kiểm chứng lại dữ liệu thực tế trên HMIS sau khi lưu
+        let verifiedDetail = null;
+        try {
+          const verifyRes = await axios.get(`${auth.gateway}common/admuser/detail?id=${numUserId}`, {
+            headers,
+            timeout: 10000,
+            validateStatus: () => true
+          });
+          if (verifyRes.status === 200 && verifyRes.data?.data) {
+            verifiedDetail = verifyRes.data.data;
+          }
+        } catch (e) {}
+
+        const actualRoleIds = verifiedDetail
+          ? (verifiedDetail.nhomNguoiDungs || []).map(r => Number(r.roleId || r.id)).filter(Boolean)
+          : finalRoleIds;
+        const actualSignTitleIds = verifiedDetail
+          ? (verifiedDetail.signTitles || []).map(t => Number(t.id)).filter(Boolean)
+          : finalSignTitleIds;
+
+        const missingTitleIds = (specificPart === 'all' || specificPart === 'titles')
+          ? finalSignTitleIds.filter(id => !actualSignTitleIds.includes(Number(id)))
+          : [];
+        const missingRoleIds = (specificPart === 'all' || specificPart === 'roles')
+          ? finalRoleIds.filter(id => !actualRoleIds.includes(Number(id)))
+          : [];
+
+        if (missingTitleIds.length > 0 || missingRoleIds.length > 0) {
+          failCount++;
+          const reasons = [];
+          if (missingTitleIds.length > 0) reasons.push(`chức danh ID [${missingTitleIds.join(', ')}]`);
+          if (missingRoleIds.length > 0) reasons.push(`nhóm ID [${missingRoleIds.join(', ')}]`);
+          results.push({
+            userId: numUserId,
+            username: payload.username,
+            status: 'failed',
+            error: `HMIS trả về OK nhưng KHÔNG lưu được ${reasons.join(', ')} (ID không hợp lệ hoặc bị HMIS từ chối ngầm)`,
+            user: verifiedDetail || payload,
+            finalRoleIds: actualRoleIds,
+            finalSignTitleIds: actualSignTitleIds
+          });
+        } else {
+          successCount++;
+          results.push({
+            userId: numUserId,
+            username: payload.username,
+            status: 'success',
+            user: verifiedDetail || payload,
+            finalRoleIds: actualRoleIds,
+            finalSignTitleIds: actualSignTitleIds
+          });
+        }
       } else {
         failCount++;
         results.push({

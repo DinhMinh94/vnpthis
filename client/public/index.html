@@ -16512,6 +16512,22 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
               } else {
                 const errMsg = 'Lỗi cập nhật: ' + (res.data?.message || 'Không thể lưu');
                 showToast(errMsg, 'error');
+                if (res.data?.finalRoleIds && res.data?.finalSignTitleIds) {
+                  const actualRIds = res.data.finalRoleIds.map(Number);
+                  const actualTIds = res.data.finalSignTitleIds.map(Number);
+                  editingUserRoleIds.value = actualRIds;
+                  editingUserTitleIds.value = actualTIds;
+                  const idx = hmisUsers.value.findIndex(u => u.id === targetIds[0]);
+                  if (idx !== -1) {
+                    hmisUsers.value[idx] = {
+                      ...hmisUsers.value[idx],
+                      ...(res.data.user || {}),
+                      nhomNguoiDungs: actualRIds.map(rid => hmisRoles.value.find(r => Number(r.roleId) === rid) || { roleId: rid }),
+                      signTitles: actualTIds.map(tid => hmisSignTitles.value.find(t => Number(t.id) === tid) || { id: tid })
+                    };
+                    selectedHmisUser.value = hmisUsers.value[idx];
+                  }
+                }
                 hmisPhanCongSyncResults.value = {
                   part: specificPart,
                   actionTitle,
@@ -16585,37 +16601,57 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
                 editingUser.value.userPwd = '';
                 fetchSystemLogs();
 
-                // Cập nhật lại trong mảng local hmisUsers
+                // Cập nhật lại trong mảng local hmisUsers theo dữ liệu thực tế HMIS trả về
                 (res.data.results || []).forEach(r => {
-                  if (r.status === 'success') {
-                    const idx = hmisUsers.value.findIndex(u => u.id === r.userId);
-                    if (idx !== -1) {
-                      const prev = hmisUsers.value[idx];
-                      const userRoles = r.finalRoleIds
-                        ? r.finalRoleIds.map(Number).map(rid => hmisRoles.value.find(rl => Number(rl.roleId) === rid) || { roleId: rid })
-                        : (specificPart === 'titles' ? prev.nhomNguoiDungs : (editingUserRoleIds.value.length > 0 ? editingUserRoleIds.value.map(Number).map(rid => hmisRoles.value.find(rl => Number(rl.roleId) === rid) || { roleId: rid }) : prev.nhomNguoiDungs));
-                      const userTitles = r.finalSignTitleIds
-                        ? r.finalSignTitleIds.map(Number).map(tid => hmisSignTitles.value.find(t => Number(t.id) === tid) || { id: tid })
-                        : (specificPart === 'roles' ? prev.signTitles : (editingUserTitleIds.value.length > 0 ? editingUserTitleIds.value.map(Number).map(tid => hmisSignTitles.value.find(t => Number(t.id) === tid) || { id: tid }) : prev.signTitles));
+                  const idx = hmisUsers.value.findIndex(u => u.id === r.userId);
+                  if (idx !== -1 && (r.status === 'success' || r.finalSignTitleIds || r.finalRoleIds)) {
+                    const prev = hmisUsers.value[idx];
+                    const userRoles = r.finalRoleIds
+                      ? r.finalRoleIds.map(Number).map(rid => hmisRoles.value.find(rl => Number(rl.roleId) === rid) || { roleId: rid })
+                      : (specificPart === 'titles' ? prev.nhomNguoiDungs : (editingUserRoleIds.value.length > 0 ? editingUserRoleIds.value.map(Number).map(rid => hmisRoles.value.find(rl => Number(rl.roleId) === rid) || { roleId: rid }) : prev.nhomNguoiDungs));
+                    const userTitles = r.finalSignTitleIds
+                      ? r.finalSignTitleIds.map(Number).map(tid => hmisSignTitles.value.find(t => Number(t.id) === tid) || { id: tid })
+                      : (specificPart === 'roles' ? prev.signTitles : (editingUserTitleIds.value.length > 0 ? editingUserTitleIds.value.map(Number).map(tid => hmisSignTitles.value.find(t => Number(t.id) === tid) || { id: tid }) : prev.signTitles));
 
-                      hmisUsers.value[idx] = {
-                        ...prev,
-                        ...(r.user || {}),
-                        nhomNguoiDungs: userRoles,
-                        signTitles: userTitles
-                      };
+                    hmisUsers.value[idx] = {
+                      ...prev,
+                      ...(r.user || {}),
+                      nhomNguoiDungs: userRoles,
+                      signTitles: userTitles
+                    };
+                    if (editingUser.value?.id === r.userId) {
+                      if (r.finalRoleIds) editingUserRoleIds.value = r.finalRoleIds.map(Number);
+                      if (r.finalSignTitleIds) editingUserTitleIds.value = r.finalSignTitleIds.map(Number);
+                      selectedHmisUser.value = hmisUsers.value[idx];
                     }
                   }
                 });
               } else {
-                showToast('Lỗi cập nhật hàng loạt: ' + (res.data?.message || 'Không thể lưu'), 'error');
+                const itemResults = (res.data?.results || []).map(r => {
+                  const userObj = hmisUsers.value.find(u => u.id === r.userId);
+                  const isOk = r.status === 'success';
+                  if (!isOk && editingUser.value?.id === r.userId && r.finalSignTitleIds) {
+                    editingUserTitleIds.value = r.finalSignTitleIds.map(Number);
+                  }
+                  return {
+                    userId: r.userId,
+                    code: stCode,
+                    username: r.username || userObj?.username || `ID ${r.userId}`,
+                    fullName: userObj?.fullName || userObj?.officer?.officerName || '',
+                    success: isOk,
+                    message: isOk ? 'Cập nhật thành công lên cổng HMIS' : (r.error || 'Cập nhật thất bại'),
+                    duration: avgDur
+                  };
+                });
+                const firstErr = itemResults.find(i => !i.success)?.message || res.data?.message || 'Không thể lưu';
+                showToast('Lỗi cập nhật hàng loạt: ' + firstErr, 'error');
                 hmisPhanCongSyncResults.value = {
                   part: specificPart,
                   actionTitle,
                   total: targetIds.length,
-                  successCount: 0,
-                  failedCount: targetIds.length,
-                  results: targetIds.map(uId => {
+                  successCount: res.data?.successCount ?? 0,
+                  failedCount: res.data?.failCount ?? targetIds.length,
+                  results: itemResults.length > 0 ? itemResults : targetIds.map(uId => {
                     const userObj = hmisUsers.value.find(u => u.id === uId);
                     return {
                       userId: uId,
@@ -16623,7 +16659,7 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
                       username: userObj?.username || `ID ${uId}`,
                       fullName: userObj?.fullName || userObj?.officer?.officerName || '',
                       success: false,
-                      message: res.data?.message || 'Không thể lưu hàng loạt',
+                      message: firstErr,
                       duration: avgDur
                     };
                   })

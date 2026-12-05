@@ -3204,43 +3204,69 @@
                   <p class="text-xs font-semibold">Đang tải cây chức năng từ cổng HMIS...</p>
                 </div>
 
-                <!-- CÂY 2 BÊN -->
+                <!-- CÂY 2 BÊN (ĐA CẤP ĐỆ QUY GIỐNG HMIS THẬT) -->
                 <div v-else class="grid grid-cols-1 md:grid-cols-11 gap-3 flex-1 items-stretch">
                   
-                  <!-- CỘT TRÁI: DANH SÁCH CHỨC NĂNG ĐÃ CẤP (md:col-span-5) -->
+                  <!-- CỘT TRÁI: DANH SÁCH MÀN HÌNH CHỨC NĂNG ĐÃ CẤP (md:col-span-5) -->
                   <div class="md:col-span-5 border border-slate-200 rounded-2xl p-3 bg-white flex flex-col">
                     <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-                      <span class="text-xs font-black text-emerald-800 uppercase">Chức năng đã cấp</span>
+                      <span class="text-xs font-black text-emerald-800 uppercase">Danh sách màn hình chức năng đã cấp</span>
                       <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                        {{ roleTreeLeft.length }} Module
+                        {{ roleTreeLeft.length }} Module • {{ countRoleTreeLeaves(roleTreeLeft) }} chức năng
                       </span>
                     </div>
 
-                    <div class="flex-1 overflow-y-auto max-h-[380px] space-y-2 text-xs">
-                      <div v-if="roleTreeLeft.length === 0" class="py-8 text-center text-slate-400 italic">
-                        Chưa cấp chức năng nào
+                    <div class="flex items-center gap-1.5 mb-2">
+                      <input type="text"
+                             v-model="roleTreeLeftSearch"
+                             placeholder="Tìm kiếm chức năng đã cấp..."
+                             class="flex-1 px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                      <button type="button"
+                              @click="setAllRoleTreeExpanded('left', true)"
+                              class="px-2 py-1.5 text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer"
+                              title="Mở tất cả nhánh">Mở</button>
+                      <button type="button"
+                              @click="setAllRoleTreeExpanded('left', false)"
+                              class="px-2 py-1.5 text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer"
+                              title="Thu gọn tất cả">Đóng</button>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto max-h-[420px] space-y-0.5 text-xs pr-1">
+                      <div v-if="roleTreeLeftRows.length === 0" class="py-8 text-center text-slate-400 italic">
+                        {{ roleTreeLeft.length === 0 ? 'Chưa cấp chức năng nào' : 'Không tìm thấy chức năng phù hợp' }}
                       </div>
-                      <div v-for="mod in roleTreeLeft" :key="mod.key" class="border border-slate-100 rounded-xl p-2 bg-slate-50/40">
-                        <div class="font-bold text-slate-800 flex items-center space-x-1.5 pb-1">
-                          <i data-lucide="folder" class="w-3.5 h-3.5 text-amber-500"></i>
-                          <span>{{ mod.title }}</span>
+                      <div v-for="row in roleTreeLeftRows"
+                           :key="row.nodeKey"
+                           class="flex items-center justify-between hover:bg-emerald-50/50 py-1 px-1.5 rounded-lg transition-colors"
+                           :style="{ paddingLeft: (row.depth * 18 + 6) + 'px' }">
+                        <div class="flex items-center space-x-1.5 min-w-0 flex-1">
+                          <button v-if="row.hasChildren"
+                                  type="button"
+                                  @click="toggleRoleTreeExpand('left', row.nodeKey)"
+                                  class="w-4 h-4 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 shrink-0 cursor-pointer text-[10px]">
+                            {{ row.isExpanded ? '▼' : '▶' }}
+                          </button>
+                          <span v-else class="w-4 shrink-0"></span>
+                          <label class="flex items-center space-x-1.5 cursor-pointer min-w-0 flex-1">
+                            <input type="checkbox"
+                                   :checked="isRoleTreeNodeChecked('left', row)"
+                                   @change="toggleRoleTreeNode('left', row, $event.target.checked)"
+                                   class="rounded text-blue-600 shrink-0">
+                            <span class="truncate text-[11px]"
+                                  :class="row.depth === 0 ? 'font-bold text-slate-900' : (row.hasChildren ? 'font-semibold text-slate-800' : 'text-slate-700')"
+                                  :title="row.title">
+                              {{ row.title }}
+                            </span>
+                          </label>
                         </div>
-                        <div class="pl-4 space-y-1 mt-1 border-l-2 border-slate-200">
-                          <div v-for="item in mod.children" :key="item.id" class="flex items-center justify-between hover:bg-white p-1 rounded">
-                            <label class="flex items-center space-x-1.5 cursor-pointer">
-                              <input type="checkbox" :value="item.key" v-model="selectedLeftMenuKeys" class="rounded text-blue-600">
-                              <span class="text-slate-700 text-[11px]">{{ item.title }}</span>
-                            </label>
-                            <button v-if="item.screenId"
-                                    type="button"
-                                    @click="setRoleDefaultScreen(item.screenId)"
-                                    class="text-[9px] px-1.5 py-0.5 rounded border transition-colors"
-                                    :class="roleDefaultScreenId === item.screenId ? 'bg-emerald-600 text-white border-emerald-600 font-bold' : 'text-slate-400 hover:text-slate-600 border-slate-200'"
-                                    :title="roleDefaultScreenId === item.screenId ? 'Màn hình mặc định' : 'Đặt làm màn hình mặc định'">
-                              {{ roleDefaultScreenId === item.screenId ? '★ Mặc định' : '☆ Đặt MĐ' }}
-                            </button>
-                          </div>
-                        </div>
+                        <button v-if="row.screenId && !row.hasChildren"
+                                type="button"
+                                @click="setRoleDefaultScreen(row.screenId)"
+                                class="text-[9px] px-1.5 py-0.5 rounded border transition-colors shrink-0 ml-1 cursor-pointer"
+                                :class="roleDefaultScreenId === row.screenId ? 'bg-emerald-600 text-white border-emerald-600 font-bold' : 'text-slate-400 hover:text-slate-600 border-slate-200'"
+                                :title="roleDefaultScreenId === row.screenId ? 'Màn hình mặc định' : 'Đặt làm màn hình mặc định'">
+                          {{ roleDefaultScreenId === row.screenId ? '★ Mặc định' : '☆ Đặt MĐ' }}
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -3249,45 +3275,71 @@
                   <div class="md:col-span-1 flex md:flex-col items-center justify-center gap-2 py-2">
                     <button @click="assignRoleFunctionPermissions"
                             :disabled="isSavingRoleTree"
-                            class="p-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow transition-transform active:scale-95 cursor-pointer"
-                            title="Cấp quyền các mục đã chọn">
-                      <i data-lucide="chevron-left" class="w-4 h-4 hidden md:block"></i>
-                      <i data-lucide="chevron-down" class="w-4 h-4 md:hidden"></i>
+                            class="w-10 h-9 flex items-center justify-center bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black text-sm rounded-xl shadow transition-transform active:scale-95 cursor-pointer"
+                            title="Cấp quyền các mục đã chọn (Chuyển sang trái)">
+                      <span class="hidden md:inline">&laquo;</span>
+                      <span class="md:hidden">&uarr;</span>
                     </button>
                     <button @click="removeRoleFunctionPermissions"
                             :disabled="isSavingRoleTree"
-                            class="p-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow transition-transform active:scale-95 cursor-pointer"
-                            title="Thu hồi quyền các mục đã chọn">
-                      <i data-lucide="chevron-right" class="w-4 h-4 hidden md:block"></i>
-                      <i data-lucide="chevron-up" class="w-4 h-4 md:hidden"></i>
+                            class="w-10 h-9 flex items-center justify-center bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-black text-sm rounded-xl shadow transition-transform active:scale-95 cursor-pointer"
+                            title="Thu hồi quyền các mục đã chọn (Chuyển sang phải)">
+                      <span class="hidden md:inline">&raquo;</span>
+                      <span class="md:hidden">&darr;</span>
                     </button>
                   </div>
 
-                  <!-- CỘT PHẢI: DANH SÁCH CHỨC NĂNG CHƯA CẤP (md:col-span-5) -->
+                  <!-- CỘT PHẢI: DANH SÁCH MÀN HÌNH CHỨC NĂNG CHƯA CẤP (md:col-span-5) -->
                   <div class="md:col-span-5 border border-slate-200 rounded-2xl p-3 bg-white flex flex-col">
                     <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-                      <span class="text-xs font-black text-slate-700 uppercase">Chức năng chưa cấp</span>
+                      <span class="text-xs font-black text-slate-700 uppercase">Danh sách màn hình chức năng chưa cấp</span>
                       <span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
-                        {{ roleTreeRight.length }} Module
+                        {{ roleTreeRight.length }} Module • {{ countRoleTreeLeaves(roleTreeRight) }} chức năng
                       </span>
                     </div>
 
-                    <div class="flex-1 overflow-y-auto max-h-[380px] space-y-2 text-xs">
-                      <div v-if="roleTreeRight.length === 0" class="py-8 text-center text-slate-400 italic">
-                        Đã cấp đầy đủ chức năng
+                    <div class="flex items-center gap-1.5 mb-2">
+                      <input type="text"
+                             v-model="roleTreeRightSearch"
+                             placeholder="Tìm kiếm chức năng chưa cấp..."
+                             class="flex-1 px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
+                      <button type="button"
+                              @click="setAllRoleTreeExpanded('right', true)"
+                              class="px-2 py-1.5 text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer"
+                              title="Mở tất cả nhánh">Mở</button>
+                      <button type="button"
+                              @click="setAllRoleTreeExpanded('right', false)"
+                              class="px-2 py-1.5 text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer"
+                              title="Thu gọn tất cả">Đóng</button>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto max-h-[420px] space-y-0.5 text-xs pr-1">
+                      <div v-if="roleTreeRightRows.length === 0" class="py-8 text-center text-slate-400 italic">
+                        {{ roleTreeRight.length === 0 ? 'Đã cấp đầy đủ chức năng' : 'Không tìm thấy chức năng phù hợp' }}
                       </div>
-                      <div v-for="mod in roleTreeRight" :key="mod.key" class="border border-slate-100 rounded-xl p-2 bg-slate-50/40">
-                        <div class="font-bold text-slate-800 flex items-center space-x-1.5 pb-1">
-                          <i data-lucide="folder" class="w-3.5 h-3.5 text-slate-400"></i>
-                          <span>{{ mod.title }}</span>
-                        </div>
-                        <div class="pl-4 space-y-1 mt-1 border-l-2 border-slate-200">
-                          <div v-for="item in mod.children" :key="item.id" class="flex items-center justify-between hover:bg-white p-1 rounded">
-                            <label class="flex items-center space-x-1.5 cursor-pointer">
-                              <input type="checkbox" :value="item.key" v-model="selectedRightMenuKeys" class="rounded text-blue-600">
-                              <span class="text-slate-700 text-[11px]">{{ item.title }}</span>
-                            </label>
-                          </div>
+                      <div v-for="row in roleTreeRightRows"
+                           :key="row.nodeKey"
+                           class="flex items-center justify-between hover:bg-blue-50/50 py-1 px-1.5 rounded-lg transition-colors"
+                           :style="{ paddingLeft: (row.depth * 18 + 6) + 'px' }">
+                        <div class="flex items-center space-x-1.5 min-w-0 flex-1">
+                          <button v-if="row.hasChildren"
+                                  type="button"
+                                  @click="toggleRoleTreeExpand('right', row.nodeKey)"
+                                  class="w-4 h-4 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 shrink-0 cursor-pointer text-[10px]">
+                            {{ row.isExpanded ? '▼' : '▶' }}
+                          </button>
+                          <span v-else class="w-4 shrink-0"></span>
+                          <label class="flex items-center space-x-1.5 cursor-pointer min-w-0 flex-1">
+                            <input type="checkbox"
+                                   :checked="isRoleTreeNodeChecked('right', row)"
+                                   @change="toggleRoleTreeNode('right', row, $event.target.checked)"
+                                   class="rounded text-blue-600 shrink-0">
+                            <span class="truncate text-[11px]"
+                                  :class="row.depth === 0 ? 'font-bold text-slate-900' : (row.hasChildren ? 'font-semibold text-slate-800' : 'text-slate-700')"
+                                  :title="row.title">
+                              {{ row.title }}
+                            </span>
+                          </label>
                         </div>
                       </div>
                     </div>
@@ -18451,13 +18503,17 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
         const roleOpenTabs = ref([{ key: 'detail', title: 'Thông tin chi tiết', closable: false }]);
         const roleActiveTab = ref('detail');
         const departmentGroupList = ref([]);
-        // Tab 2: Phân quyền chức năng (cây 2 bên)
+        // Tab 2: Phân quyền chức năng (cây 2 bên đa cấp)
         const roleTreeLeft = ref([]);
         const roleTreeRight = ref([]);
         const isLoadingRoleTree = ref(false);
         const isSavingRoleTree = ref(false);
         const selectedLeftMenuKeys = ref([]);
         const selectedRightMenuKeys = ref([]);
+        const roleTreeLeftSearch = ref('');
+        const roleTreeRightSearch = ref('');
+        const roleTreeLeftExpanded = ref({});
+        const roleTreeRightExpanded = ref({});
         const roleDefaultScreenId = ref(null);
         // Tab 3: Ma trận thao tác
         const roleActionData = ref([]);
@@ -18645,11 +18701,129 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
           nextTick(() => refreshIcons());
         }
 
+        function getRoleNodeKey(node, prefix = '') {
+          if (!node) return '';
+          if (node.moduleId !== undefined && typeof node.key === 'string') return `${prefix}${node.key}`;
+          return `${prefix}menu_${node.id}`;
+        }
+
+        function countRoleTreeLeaves(nodes) {
+          let count = 0;
+          (nodes || []).forEach(n => {
+            if (n.children && n.children.length > 0) count += countRoleTreeLeaves(n.children);
+            else count += 1;
+          });
+          return count;
+        }
+
+        function nodeMatchesTreeSearch(node, q) {
+          if (!q) return true;
+          if ((node.title || '').toLowerCase().includes(q)) return true;
+          return (node.children || []).some(c => nodeMatchesTreeSearch(c, q));
+        }
+
+        function flattenRoleTreeRows(nodes, expandedMap, searchQuery, depth = 0, prefix = '') {
+          const q = (searchQuery || '').trim().toLowerCase();
+          const rows = [];
+          (nodes || []).forEach(node => {
+            if (q && !nodeMatchesTreeSearch(node, q)) return;
+            const nodeKey = getRoleNodeKey(node, prefix);
+            const hasChildren = Array.isArray(node.children) && node.children.length > 0;
+            const isExpanded = q ? true : Boolean(expandedMap[nodeKey]);
+            rows.push({
+              nodeKey,
+              title: node.title,
+              depth,
+              hasChildren,
+              isExpanded,
+              screenId: node.screenId ?? null,
+              node
+            });
+            if (hasChildren && isExpanded) {
+              rows.push(...flattenRoleTreeRows(node.children, expandedMap, searchQuery, depth + 1, prefix));
+            }
+          });
+          return rows;
+        }
+
+        const roleTreeLeftRows = computed(() =>
+          flattenRoleTreeRows(roleTreeLeft.value, roleTreeLeftExpanded.value, roleTreeLeftSearch.value, 0, 'L_')
+        );
+        const roleTreeRightRows = computed(() =>
+          flattenRoleTreeRows(roleTreeRight.value, roleTreeRightExpanded.value, roleTreeRightSearch.value, 0, 'R_')
+        );
+
+        function toggleRoleTreeExpand(side, nodeKey) {
+          const mapRef = side === 'left' ? roleTreeLeftExpanded : roleTreeRightExpanded;
+          mapRef.value = { ...mapRef.value, [nodeKey]: !mapRef.value[nodeKey] };
+        }
+
+        function setAllRoleTreeExpanded(side, expand) {
+          const tree = side === 'left' ? roleTreeLeft.value : roleTreeRight.value;
+          const prefix = side === 'left' ? 'L_' : 'R_';
+          const next = {};
+          if (expand) {
+            const walk = (nodes) => {
+              (nodes || []).forEach(n => {
+                if (n.children && n.children.length > 0) {
+                  next[getRoleNodeKey(n, prefix)] = true;
+                  walk(n.children);
+                }
+              });
+            };
+            walk(tree);
+          }
+          if (side === 'left') roleTreeLeftExpanded.value = next;
+          else roleTreeRightExpanded.value = next;
+        }
+
+        function collectSubtreeNodeKeys(node, prefix) {
+          const keys = [getRoleNodeKey(node, prefix)];
+          (node.children || []).forEach(c => {
+            keys.push(...collectSubtreeNodeKeys(c, prefix));
+          });
+          return keys;
+        }
+
+        function isRoleTreeNodeChecked(side, row) {
+          const selected = side === 'left' ? selectedLeftMenuKeys.value : selectedRightMenuKeys.value;
+          return selected.includes(row.nodeKey);
+        }
+
+        function toggleRoleTreeNode(side, row, checked) {
+          const prefix = side === 'left' ? 'L_' : 'R_';
+          const targetRef = side === 'left' ? selectedLeftMenuKeys : selectedRightMenuKeys;
+          const keys = collectSubtreeNodeKeys(row.node, prefix);
+          const set = new Set(targetRef.value);
+          keys.forEach(k => {
+            if (checked) set.add(k);
+            else set.delete(k);
+          });
+          targetRef.value = Array.from(set);
+        }
+
+        function collectSelectedPermIdsFromTree(nodes, selectedKeys, prefix) {
+          const ids = [];
+          (nodes || []).forEach(n => {
+            const k = getRoleNodeKey(n, prefix);
+            if (selectedKeys.includes(k)) {
+              ids.push(...extractAllPermIds([n]));
+            } else if (n.children && n.children.length > 0) {
+              ids.push(...collectSelectedPermIdsFromTree(n.children, selectedKeys, prefix));
+            }
+          });
+          return ids;
+        }
+
         async function loadRoleTreeData(roleId) {
           if (!roleId) return;
           isLoadingRoleTree.value = true;
           roleTreeLeft.value = [];
           roleTreeRight.value = [];
+          selectedLeftMenuKeys.value = [];
+          selectedRightMenuKeys.value = [];
+          roleTreeLeftExpanded.value = {};
+          roleTreeRightExpanded.value = {};
           try {
             const res = await axios.get('/api/nhom-nguoidung/menus', {
               params: { stationId: selectedRoleStationId.value, roleId }
@@ -18685,10 +18859,7 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
           isSavingRoleTree.value = true;
           try {
             const leftIds = extractAllPermIds(roleTreeLeft.value);
-            const rightSelectedNodes = roleTreeRight.value.flatMap(mod =>
-              (mod.children || []).filter(c => selectedRightMenuKeys.value.includes(c.key))
-            );
-            const rightIds = extractAllPermIds(rightSelectedNodes);
+            const rightIds = collectSelectedPermIdsFromTree(roleTreeRight.value, selectedRightMenuKeys.value, 'R_');
             const allIds = [...new Set([...leftIds, ...rightIds])];
             const res = await axios.post('/api/nhom-nguoidung/assign-permissions', {
               stationId: selectedRoleStationId.value,
@@ -18717,10 +18888,7 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
           }
           isSavingRoleTree.value = true;
           try {
-            const leftSelectedNodes = roleTreeLeft.value.flatMap(mod =>
-              (mod.children || []).filter(c => selectedLeftMenuKeys.value.includes(c.key))
-            );
-            const removeIds = extractAllPermIds(leftSelectedNodes);
+            const removeIds = collectSelectedPermIdsFromTree(roleTreeLeft.value, selectedLeftMenuKeys.value, 'L_');
             const leftIds = extractAllPermIds(roleTreeLeft.value);
             const keepIds = leftIds.filter(id => !removeIds.includes(id));
             const res = await axios.post('/api/nhom-nguoidung/assign-permissions', {
@@ -19988,6 +20156,15 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
           isSavingRoleTree,
           selectedLeftMenuKeys,
           selectedRightMenuKeys,
+          roleTreeLeftSearch,
+          roleTreeRightSearch,
+          roleTreeLeftRows,
+          roleTreeRightRows,
+          countRoleTreeLeaves,
+          toggleRoleTreeExpand,
+          setAllRoleTreeExpanded,
+          isRoleTreeNodeChecked,
+          toggleRoleTreeNode,
           roleDefaultScreenId,
           roleActionData,
           isLoadingRoleActions,

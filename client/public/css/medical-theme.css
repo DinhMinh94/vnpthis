@@ -1,0 +1,148 @@
+/* ==========================================================================
+   VNPT HIS Multi-Station Hub - Medical Professional Design System & Motion
+   Palette: Ivory (#f8faf9) | Medical Teal (#0d9488) | Emerald (#10b981)
+   ========================================================================== */
+
+:root {
+  --bg-ivory: #f8faf9;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --brand-teal: #0d9488;
+  --brand-teal-hover: #0f766e;
+  --brand-teal-light: #f0fdfa;
+  --brand-emerald: #10b981;
+  --brand-emerald-light: #ecfdf5;
+  --border-subtle: #e2e8f0;
+  --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px -2px rgba(13, 148, 136, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 12px 28px -4px rgba(13, 148, 136, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Clean Modern Sans-Serif Typography */
+*, html, body, #app, button, input, select, textarea, table, th, td, div, span, p, a, label, h1, h2, h3, h4, h5, h6 {
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif !important;
+}
+
+body {
+  background-color: var(--bg-ivory) !important;
+  color: var(--text-primary);
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Headings Hierarchy */
+h1, h2, h3, h4 {
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+/* Glassmorphic Sticky Header */
+header.sticky,
+nav.sticky {
+  background-color: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85) !important;
+}
+
+/* Smooth 60fps Micro-Interactions */
+button,
+a[class*="rounded"],
+.btn-interactive {
+  transition: transform 0.18s var(--ease-out-expo),
+              background-color 0.18s ease,
+              border-color 0.18s ease,
+              box-shadow 0.2s var(--ease-out-expo),
+              opacity 0.18s ease;
+}
+
+button:not(:disabled):active,
+a[class*="rounded"]:active {
+  transform: scale(0.975);
+}
+
+/* Card Hover Lift */
+.bg-white.rounded-2xl,
+.bg-white.rounded-xl.shadow-sm {
+  transition: transform 0.24s var(--ease-out-expo), box-shadow 0.24s var(--ease-out-expo), border-color 0.2s ease;
+}
+
+.bg-white.rounded-2xl:hover {
+  box-shadow: var(--shadow-md);
+}
+
+/* Table Row Hover & Sticky Columns (Medical Teal Tint) */
+.table-fixed-header tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.table-fixed-header tbody tr:hover td,
+.table-fixed-header tbody tr:hover td.col-sticky-1,
+.table-fixed-header tbody tr:hover td.col-sticky-2,
+.table-fixed-header tbody tr:hover td.col-sticky-3 {
+  background-color: var(--brand-teal-light) !important;
+}
+
+.table-fixed-header thead th,
+.table-fixed-header thead th.col-sticky-1,
+.table-fixed-header thead th.col-sticky-2,
+.table-fixed-header thead th.col-sticky-3 {
+  background-color: #f1f5f9 !important;
+  color: #334155;
+  font-weight: 700;
+}
+
+/* Modal Entrance Animation (60fps GPU-accelerated) */
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.fixed.inset-0 > div[class*="bg-white"] {
+  animation: modalPopIn 0.24s var(--ease-out-expo) both;
+}
+
+/* Focus Ring Accessibility */
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--brand-teal) !important;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14) !important;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #0d9488;
+}
+
+/* Respect Reduced Motion Preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

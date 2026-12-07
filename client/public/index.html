@@ -377,79 +377,25 @@
             </div>
           </div>
 
-          <!-- BỘ 6 SUB-TABS TRONG PHẦN 2 -->
-          <div class="inline-flex p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/80 self-start md:self-auto overflow-x-auto max-w-full">
-            <!-- Sub-tab 1: Danh Sách & Tài Khoản Trạm -->
-            <button @click="setStationSubTab('list')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'list' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="hospital" class="w-4 h-4"></i>
-              <span>1. Danh Sách &amp; Tài Khoản Trạm</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold" :class="currentStationSubTab === 'list' ? 'bg-blue-700 text-white' : 'bg-slate-200 text-slate-700'">
-                {{ stations.length }} Trạm
-              </span>
-            </button>
-
-            <!-- Sub-tab 2: Phân Công Khám & Phòng Khám (HMIS) -->
-            <button @click="setStationSubTab('user_dichvu_phong')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'user_dichvu_phong' ? 'bg-gradient-to-r from-emerald-700 via-teal-600 to-cyan-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="stethoscope" class="w-4 h-4"></i>
-              <span>2. Phân Công Khám &amp; Phòng Khám</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'user_dichvu_phong' ? 'bg-teal-300 text-teal-950' : 'bg-teal-100 text-teal-800'">
-                All Trạm
-              </span>
-            </button>
-
-            <!-- Sub-tab 3: Map KQĐT & Xử Trí (HMIS) -->
-            <button @click="setStationSubTab('map_kqdt_xutri')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'map_kqdt_xutri' ? 'bg-gradient-to-r from-purple-700 via-indigo-600 to-blue-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="git-merge" class="w-4 h-4"></i>
-              <span>3. Map KQĐT &amp; Xử Trí</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'map_kqdt_xutri' ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-800'">
-                All Trạm
-              </span>
-            </button>
-
-            <!-- Sub-tab 4: Phòng Ban Sử Dụng Kho Vật Tư (HMIS) -->
-            <button @click="setStationSubTab('phong_su_dung_kho')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'phong_su_dung_kho' ? 'bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="warehouse" class="w-4 h-4"></i>
-              <span>4. Phòng Sử Dụng Kho Vật Tư</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'phong_su_dung_kho' ? 'bg-amber-300 text-amber-950' : 'bg-sky-100 text-sky-800'">
-                Mới
-              </span>
-            </button>
-
-            <!-- Sub-tab 5: Điều Chỉnh Menu HMIS (All Trạm + Test Thử An Toàn) -->
-            <button @click="setStationSubTab('cauhinh_menu')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'cauhinh_menu' ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="menu-square" class="w-4 h-4"></i>
-              <span>5. Điều Chỉnh Menu (All Trạm)</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'cauhinh_menu' ? 'bg-white text-orange-900' : 'bg-orange-100 text-orange-800'">
-                Có Test Thử
-              </span>
-            </button>
-
-            <!-- Sub-tab 6: Quản Lý Nhóm Người Dùng & Phân Quyền (HMIS) -->
-            <button @click="setStationSubTab('nhom_nguoidung')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'nhom_nguoidung' ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="shield" class="w-4 h-4"></i>
-              <span>6. Phân Quyền Nhóm Người Dùng</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'nhom_nguoidung' ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-800'">
-                Live HMIS
-              </span>
-            </button>
+          <!-- DROPDOWN CHỌN PHÂN HỆ TRONG PHẦN 2 -->
+          <div class="flex items-center space-x-2 self-start md:self-auto">
+            <label for="stationSubTabSelect" class="text-xs font-bold text-slate-500 whitespace-nowrap">Phân hệ:</label>
+            <div class="relative">
+              <select
+                id="stationSubTabSelect"
+                :value="currentStationSubTab"
+                @change="setStationSubTab($event.target.value)"
+                class="appearance-none pl-3.5 pr-9 py-2.5 bg-teal-50/70 hover:bg-teal-50 text-teal-900 font-bold text-xs rounded-xl border border-teal-200 shadow-xs cursor-pointer transition-colors min-w-[280px]"
+              >
+                <option value="list">1. Danh Sách &amp; Tài Khoản Trạm ({{ stations.length }} Trạm)</option>
+                <option value="user_dichvu_phong">2. Phân Công Khám &amp; Phòng Khám (All Trạm)</option>
+                <option value="map_kqdt_xutri">3. Map KQĐT &amp; Xử Trí (All Trạm)</option>
+                <option value="phong_su_dung_kho">4. Phòng Sử Dụng Kho Vật Tư (Mới)</option>
+                <option value="cauhinh_menu">5. Điều Chỉnh Menu (All Trạm - Có Test Thử)</option>
+                <option value="nhom_nguoidung">6. Phân Quyền Nhóm Người Dùng (Live HMIS)</option>
+              </select>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-teal-700 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
           </div>
         </div>
 

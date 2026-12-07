@@ -114,11 +114,35 @@ a[class*="rounded"]:active {
   animation: modalPopIn 0.24s var(--ease-out-expo) both;
 }
 
-/* Focus Ring Accessibility */
+/* Focus Ring Accessibility & Keyboard Navigation */
 input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--brand-teal) !important;
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14) !important;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16) !important;
+}
+
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--brand-teal) !important;
+  outline-offset: 2px;
+}
+
+/* Smooth Toast / Alert Feedback */
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.fixed[class*="top-4"][class*="right-4"],
+[role="alert"] {
+  animation: toastSlideIn 0.25s var(--ease-out-expo) both;
 }
 
 /* Custom Scrollbar */

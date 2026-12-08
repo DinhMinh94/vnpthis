@@ -19493,6 +19493,12 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
             }
           }
           fetchSystemLogs();
+          axios.get('/api/git/status').then((res) => {
+            if (res.data?.hasUpdate) {
+              const latest = res.data.commits?.[0] || '';
+              showToast(`Phát hiện có ${res.data.behindCount} bản cập nhật mới trên Git (${latest}). Hãy pull code mới nhất!`, 'warning');
+            }
+          }).catch(() => {});
           refreshIcons();
 
           window.addEventListener('hashchange', () => {

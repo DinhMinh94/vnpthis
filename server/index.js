@@ -22,6 +22,7 @@ const thongBaoRoutes = require('./routes/thongBaoRoutes');
 const phongSuDungKhoRoutes = require('./routes/phongSuDungKhoRoutes');
 const cauHinhMenuRoutes = require('./routes/cauHinhMenuRoutes');
 const nhomNguoiDungRoutes = require('./routes/nhomNguoiDungRoutes');
+const gitUpdateService = require('./services/gitUpdateService');
 
 const app = express();
 
@@ -71,6 +72,21 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Kiểm tra và cập nhật code mới từ Git
+app.get('/api/git/status', async (req, res) => {
+  const info = await gitUpdateService.checkGitUpdates();
+  res.json(info);
+});
+
+app.post('/api/git/pull', async (req, res) => {
+  try {
+    const result = await gitUpdateService.pullGitUpdates();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // Serve frontend static build nếu có
 const clientBuildPath = path.join(__dirname, '../client/dist');
 const clientPublicPath = path.join(__dirname, '../client/public');
@@ -110,4 +126,19 @@ app.listen(config.PORT, () => {
   console.log(`  VNPT HMIS 4.0 - HỆ THỐNG QUẢN LÝ CẤU HÌNH TRẠM Y TẾ `);
   console.log(`  Máy chủ đang chạy tại: http://localhost:${config.PORT} `);
   console.log(`====================================================`);
+
+  // Tự động kiểm tra cập nhật Git mỗi khi khởi động server (mở VS Code)
+  gitUpdateService.checkGitUpdates().then((info) => {
+    if (!info.success) {
+      console.warn(`[GIT UPDATE] Không thể kiểm tra cập nhật Git: ${info.error}`);
+    } else if (info.hasUpdate) {
+      console.log(`====================================================`);
+      console.log(`[GIT UPDATE] PHÁT HIỆN CÓ ${info.behindCount} BẢN CẬP NHẬT MỚI TRÊN origin/main:`);
+      info.commits.forEach(c => console.log(`  - ${c}`));
+      console.log(`  -> Chạy "git pull" hoặc gọi POST /api/git/pull để cập nhật.`);
+      console.log(`====================================================`);
+    } else {
+      console.log(`[GIT UPDATE] Code đang ở bản mới nhất (${info.currentHash}).`);
+    }
+  }).catch(() => {});
 });

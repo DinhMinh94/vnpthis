@@ -363,8 +363,8 @@
       <div v-if="currentMainTab === 'stations'" class="space-y-6">
 
         <!-- THANH ĐIỀU HƯỚNG SUB-TABS PHẦN 2 -->
-        <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div class="flex items-center space-x-3">
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm flex flex-col lg:flex-row lg:items-center justify-start gap-4 lg:gap-6">
+          <div class="flex items-center space-x-3 shrink-0">
             <div class="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-xs flex-shrink-0">
               <i data-lucide="building-2" class="w-5 h-5"></i>
             </div>
@@ -378,14 +378,14 @@
           </div>
 
           <!-- DROPDOWN CHỌN PHÂN HỆ TRONG PHẦN 2 -->
-          <div class="flex items-center space-x-2 self-start md:self-auto">
+          <div class="flex items-center space-x-2.5 flex-1 min-w-0">
             <label for="stationSubTabSelect" class="text-xs font-bold text-slate-500 whitespace-nowrap">Phân hệ:</label>
-            <div class="relative">
+            <div class="relative flex-1 max-w-xl">
               <select
                 id="stationSubTabSelect"
                 :value="currentStationSubTab"
                 @change="setStationSubTab($event.target.value)"
-                class="appearance-none pl-3.5 pr-9 py-2.5 bg-teal-50/70 hover:bg-teal-50 text-teal-900 font-bold text-xs rounded-xl border border-teal-200 shadow-xs cursor-pointer transition-colors min-w-[280px]"
+                class="w-full appearance-none pl-4 pr-10 py-2.5 bg-teal-50/70 hover:bg-teal-50 text-teal-900 font-bold text-xs rounded-xl border border-teal-200 shadow-xs cursor-pointer transition-colors min-w-[340px]"
               >
                 <option value="list">1. Danh Sách &amp; Tài Khoản Trạm ({{ stations.length }} Trạm)</option>
                 <option value="user_dichvu_phong">2. Phân Công Khám &amp; Phòng Khám (All Trạm)</option>

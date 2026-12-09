@@ -87,7 +87,7 @@ namespace ChuyenSignatureXML
             {
                 Text = "Chọn thư mục...",
                 Location = new Point(161, 46),
-                Size = new Point(135, 36)
+                Size = new Size(135, 36)
             };
             btnSelectFolder.Click += OnSelectFolderClick;
             Controls.Add(btnSelectFolder);

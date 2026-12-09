@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Text;
@@ -46,7 +47,10 @@ namespace ChuyenSignatureXML
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private readonly string[] _initialPaths;
+        private readonly List<string> _pendingFiles = new List<string>();
         private readonly CheckBox _chkInPlace;
+        private readonly CheckBox _chkOpenFolder;
+        private readonly Button _btnConvert;
         private readonly TextBox _txtLog;
         private readonly Label _lblStatus;
 
@@ -55,17 +59,17 @@ namespace ChuyenSignatureXML
             _initialPaths = initialPaths ?? Array.Empty<string>();
 
             Text = "Chuyển thẻ Signature vào CHUKYDONVI (XML BHXH)";
-            Size = new Size(720, 480);
-            MinimumSize = new Size(600, 400);
+            Size = new Size(740, 520);
+            MinimumSize = new Size(640, 420);
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9.5f);
             AllowDrop = true;
 
             var lblTitle = new Label
             {
-                Text = "Kéo thả file XML hoặc thư mục chứa file XML vào cửa sổ này, hoặc bấm nút bên dưới:",
+                Text = "Kéo thả file XML / thư mục vào đây hoặc bấm chọn file, sau đó bấm nút Chuyển đổi:",
                 Location = new Point(16, 14),
-                Size = new Size(670, 24),
+                Size = new Size(690, 24),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
             Controls.Add(lblTitle);
@@ -74,7 +78,7 @@ namespace ChuyenSignatureXML
             {
                 Text = "Chọn file XML...",
                 Location = new Point(16, 46),
-                Size = new Size(140, 34)
+                Size = new Size(135, 36)
             };
             btnSelectFiles.Click += OnSelectFilesClick;
             Controls.Add(btnSelectFiles);
@@ -82,34 +86,55 @@ namespace ChuyenSignatureXML
             var btnSelectFolder = new Button
             {
                 Text = "Chọn thư mục...",
-                Location = new Point(168, 46),
-                Size = new Size(140, 34)
+                Location = new Point(161, 46),
+                Size = new Point(135, 36)
             };
             btnSelectFolder.Click += OnSelectFolderClick;
             Controls.Add(btnSelectFolder);
 
+            _btnConvert = new Button
+            {
+                Text = "Chuyển đổi",
+                Location = new Point(308, 46),
+                Size = new Size(145, 36),
+                BackColor = Color.FromArgb(37, 99, 235),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Enabled = false
+            };
+            _btnConvert.FlatAppearance.BorderSize = 0;
+            _btnConvert.Click += OnConvertClick;
+            Controls.Add(_btnConvert);
+
             var btnClear = new Button
             {
-                Text = "Xóa nhật ký",
-                Location = new Point(586, 46),
-                Size = new Size(100, 34),
+                Text = "Xóa danh sách",
+                Location = new Point(596, 46),
+                Size = new Size(110, 36),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
-            btnClear.Click += delegate
-            {
-                _txtLog.Clear();
-                _lblStatus.Text = "Đã xóa nhật ký.";
-            };
+            btnClear.Click += OnClearClick;
             Controls.Add(btnClear);
 
             _chkInPlace = new CheckBox
             {
                 Text = "Ghi đè trực tiếp lên file gốc (bỏ chọn để xuất file *_fixed.xml)",
-                Location = new Point(16, 90),
-                Size = new Size(520, 24),
+                Location = new Point(16, 92),
+                Size = new Size(440, 24),
                 Checked = false
             };
             Controls.Add(_chkInPlace);
+
+            _chkOpenFolder = new CheckBox
+            {
+                Text = "Tự động mở nơi lưu sau khi chuyển",
+                Location = new Point(465, 92),
+                Size = new Size(250, 24),
+                Checked = true,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            Controls.Add(_chkOpenFolder);
 
             _txtLog = new TextBox
             {
@@ -119,8 +144,8 @@ namespace ChuyenSignatureXML
                 WordWrap = false,
                 BackColor = Color.White,
                 Font = new Font("Consolas", 9.5f),
-                Location = new Point(16, 122),
-                Size = new Size(670, 280),
+                Location = new Point(16, 124),
+                Size = new Size(690, 312),
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 AllowDrop = true
             };
@@ -128,9 +153,9 @@ namespace ChuyenSignatureXML
 
             _lblStatus = new Label
             {
-                Text = "Sẵn sàng. Kéo thả file .xml vào đây để bắt đầu.",
-                Location = new Point(16, 410),
-                Size = new Size(670, 22),
+                Text = "Sẵn sàng. Chọn hoặc kéo thả file .xml vào đây.",
+                Location = new Point(16, 444),
+                Size = new Size(690, 24),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
             };
             Controls.Add(_lblStatus);
@@ -144,7 +169,11 @@ namespace ChuyenSignatureXML
             {
                 if (_initialPaths.Length > 0)
                 {
-                    ProcessPaths(_initialPaths);
+                    AddPathsToQueue(_initialPaths);
+                    if (_pendingFiles.Count > 0)
+                    {
+                        RunConversion();
+                    }
                 }
             };
         }
@@ -163,7 +192,7 @@ namespace ChuyenSignatureXML
             var dropped = e.Data.GetData(DataFormats.FileDrop) as string[];
             if (dropped != null && dropped.Length > 0)
             {
-                ProcessPaths(dropped);
+                AddPathsToQueue(dropped);
             }
         }
 
@@ -176,7 +205,7 @@ namespace ChuyenSignatureXML
                 dlg.Title = "Chọn các file XML cần chuyển Signature vào CHUKYDONVI";
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
-                    ProcessPaths(dlg.FileNames);
+                    AddPathsToQueue(dlg.FileNames);
                 }
             }
         }
@@ -188,9 +217,28 @@ namespace ChuyenSignatureXML
                 dlg.Description = "Chọn thư mục chứa các file XML";
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
-                    ProcessPaths(new[] { dlg.SelectedPath });
+                    AddPathsToQueue(new[] { dlg.SelectedPath });
                 }
             }
+        }
+
+        private void OnConvertClick(object sender, EventArgs e)
+        {
+            if (_pendingFiles.Count == 0)
+            {
+                MessageBox.Show(this, "Vui lòng chọn hoặc kéo thả ít nhất 1 file XML trước.", "Thông báo",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            RunConversion();
+        }
+
+        private void OnClearClick(object sender, EventArgs e)
+        {
+            _pendingFiles.Clear();
+            _btnConvert.Enabled = false;
+            _txtLog.Clear();
+            _lblStatus.Text = "Đã xóa danh sách. Sẵn sàng chọn file mới.";
         }
 
         private void AppendLog(string line)
@@ -198,21 +246,41 @@ namespace ChuyenSignatureXML
             _txtLog.AppendText(line + Environment.NewLine);
         }
 
-        private void ProcessPaths(string[] paths)
+        private void AddPathsToQueue(string[] paths)
         {
-            var files = CollectXmlFiles(paths);
-            if (files.Count == 0)
+            var found = CollectXmlFiles(paths);
+            if (found.Count == 0)
             {
                 AppendLog("[CẢNH BÁO] Không tìm thấy file .xml nào.");
                 _lblStatus.Text = "Không tìm thấy file .xml nào.";
                 return;
             }
 
+            int added = 0;
+            foreach (string file in found)
+            {
+                if (!_pendingFiles.Exists(p => string.Equals(p, file, StringComparison.OrdinalIgnoreCase)))
+                {
+                    _pendingFiles.Add(file);
+                    added++;
+                    AppendLog("[CHỜ XỬ LÝ] " + file);
+                }
+            }
+
+            _btnConvert.Enabled = _pendingFiles.Count > 0;
+            _lblStatus.Text = string.Format("Đã thêm {0} file (Tổng chờ chuyển đổi: {1} file). Bấm 'Chuyển đổi' để thực hiện.",
+                added, _pendingFiles.Count);
+        }
+
+        private void RunConversion()
+        {
             int okCount = 0;
             int skipCount = 0;
             int errCount = 0;
+            var outputFiles = new List<string>();
+            var outputDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (string filePath in files)
+            foreach (string filePath in _pendingFiles)
             {
                 string fileName = Path.GetFileName(filePath);
                 try
@@ -226,6 +294,9 @@ namespace ChuyenSignatureXML
                         string outPath = _chkInPlace.Checked ? filePath : BuildDefaultOutPath(filePath);
                         File.WriteAllText(outPath, res.Content, encoding);
                         okCount++;
+                        outputFiles.Add(outPath);
+                        string dir = Path.GetDirectoryName(outPath);
+                        if (!string.IsNullOrEmpty(dir)) outputDirs.Add(dir);
                         AppendLog("[OK] " + fileName + " -> " + outPath);
                     }
                     else if (res.Status == "skip")
@@ -248,9 +319,39 @@ namespace ChuyenSignatureXML
 
             string summary = string.Format(
                 "Hoàn tất: {0} thành công, {1} bỏ qua, {2} lỗi (Tổng {3} file).",
-                okCount, skipCount, errCount, files.Count);
+                okCount, skipCount, errCount, _pendingFiles.Count);
             AppendLog("--- " + summary + " ---");
             _lblStatus.Text = summary;
+
+            _pendingFiles.Clear();
+            _btnConvert.Enabled = false;
+
+            if (okCount > 0 && _chkOpenFolder.Checked)
+            {
+                OpenOutputLocations(outputFiles, outputDirs);
+            }
+        }
+
+        private static void OpenOutputLocations(List<string> outputFiles, HashSet<string> outputDirs)
+        {
+            try
+            {
+                if (outputFiles.Count == 1)
+                {
+                    Process.Start("explorer.exe", "/select,\"" + outputFiles[0] + "\"");
+                }
+                else
+                {
+                    foreach (string dir in outputDirs)
+                    {
+                        Process.Start("explorer.exe", "\"" + dir + "\"");
+                    }
+                }
+            }
+            catch
+            {
+                // Bỏ qua nếu không mở được Explorer
+            }
         }
 
         private static List<string> CollectXmlFiles(string[] paths)

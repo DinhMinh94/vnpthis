@@ -151,6 +151,13 @@
     const CHUKYDONVI_SELF_CLOSING_REGEX = /<CHUKYDONVI\b([^>]*)\/>/;
     const CHUKYDONVI_PAIRED_REGEX = /<CHUKYDONVI\b([^>]*)>([\s\S]*?)<\/CHUKYDONVI>/;
 
+    function normalizeSignatureStructure(signatureXml) {
+      return signatureXml
+        .replace(/(<(?:[a-zA-Z0-9_-]+:)?Signature\b[^>]*?)\s+Id="[^"]*"/, '$1')
+        .replace(/(<(?:[a-zA-Z0-9_-]+:)?SignatureProperties\b[^>]*?)\s+xmlns=""/, '$1')
+        .replace(/(<(?:[a-zA-Z0-9_-]+:)?SignatureProperty\b[^>]*?)\s+Target="[^"]*"/, '$1');
+    }
+
     function moveSignatureToChukydonvi(xmlContent) {
       if (!xmlContent || typeof xmlContent !== 'string') {
         return { changed: false, status: 'error', message: 'Nội dung XML rỗng hoặc không hợp lệ.', content: xmlContent };
@@ -158,10 +165,20 @@
 
       const pairedMatch = xmlContent.match(CHUKYDONVI_PAIRED_REGEX);
       if (pairedMatch && SIGNATURE_REGEX.test(pairedMatch[2])) {
+        const existingSig = pairedMatch[2].match(SIGNATURE_REGEX)[0];
+        const normalizedExisting = normalizeSignatureStructure(existingSig);
+        if (normalizedExisting !== existingSig) {
+          return {
+            changed: true,
+            status: 'moved',
+            message: 'Đã chuẩn hóa cấu trúc <Signature> trong <CHUKYDONVI>.',
+            content: xmlContent.replace(existingSig, normalizedExisting),
+          };
+        }
         return {
           changed: false,
           status: 'already_inside',
-          message: 'Thẻ <Signature> đã nằm sẵn bên trong <CHUKYDONVI>.',
+          message: 'Thẻ <Signature> đã nằm sẵn bên trong <CHUKYDONVI> và đúng cấu trúc.',
           content: xmlContent,
         };
       }
@@ -176,8 +193,8 @@
         };
       }
 
-      const signatureXml = sigMatch[0];
-      let updated = xmlContent.slice(0, sigMatch.index) + xmlContent.slice(sigMatch.index + signatureXml.length);
+      const signatureXml = normalizeSignatureStructure(sigMatch[0]);
+      let updated = xmlContent.slice(0, sigMatch.index) + xmlContent.slice(sigMatch.index + sigMatch[0].length);
 
       if (CHUKYDONVI_SELF_CLOSING_REGEX.test(updated)) {
         updated = updated.replace(CHUKYDONVI_SELF_CLOSING_REGEX, (_, attrs) => {

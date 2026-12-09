@@ -391,6 +391,15 @@ namespace ChuyenSignatureXML
             return Path.Combine(dir, name + "_fixed" + ext);
         }
 
+        private static string NormalizeSignatureStructure(string signatureXml)
+        {
+            string normalized = signatureXml;
+            normalized = Regex.Replace(normalized, @"(<(?:[a-zA-Z0-9_-]+:)?Signature\b[^>]*?)\s+Id=""[^""]*""", "$1");
+            normalized = Regex.Replace(normalized, @"(<(?:[a-zA-Z0-9_-]+:)?SignatureProperties\b[^>]*?)\s+xmlns=""""", "$1");
+            normalized = Regex.Replace(normalized, @"(<(?:[a-zA-Z0-9_-]+:)?SignatureProperty\b[^>]*?)\s+Target=""[^""]*""", "$1");
+            return normalized;
+        }
+
         private static ProcessResult MoveSignatureToChukyDonVi(string xmlContent)
         {
             if (string.IsNullOrWhiteSpace(xmlContent))
@@ -407,11 +416,25 @@ namespace ChuyenSignatureXML
             Match pairedMatch = ChukyPairedRegex.Match(xmlContent);
             if (pairedMatch.Success && SignatureRegex.IsMatch(pairedMatch.Groups[2].Value))
             {
+                string existingSig = SignatureRegex.Match(pairedMatch.Groups[2].Value).Value;
+                string normalizedExisting = NormalizeSignatureStructure(existingSig);
+                if (normalizedExisting != existingSig)
+                {
+                    string updatedExisting = xmlContent.Replace(existingSig, normalizedExisting);
+                    return new ProcessResult
+                    {
+                        Changed = true,
+                        Status = "ok",
+                        Message = "Đã chuẩn hóa cấu trúc <Signature> trong <CHUKYDONVI>.",
+                        Content = updatedExisting
+                    };
+                }
+
                 return new ProcessResult
                 {
                     Changed = false,
                     Status = "skip",
-                    Message = "Thẻ <Signature> đã nằm sẵn trong <CHUKYDONVI>.",
+                    Message = "Thẻ <Signature> đã nằm sẵn trong <CHUKYDONVI> và đúng cấu trúc.",
                     Content = xmlContent
                 };
             }
@@ -428,7 +451,7 @@ namespace ChuyenSignatureXML
                 };
             }
 
-            string signatureXml = sigMatch.Value;
+            string signatureXml = NormalizeSignatureStructure(sigMatch.Value);
             string updated = xmlContent.Remove(sigMatch.Index, sigMatch.Length);
 
             if (ChukySelfClosingRegex.IsMatch(updated))

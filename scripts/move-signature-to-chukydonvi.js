@@ -14,8 +14,15 @@ const SIGNATURE_REGEX = /<((?:[a-zA-Z0-9_-]+:)?)Signature\b[^>]*>[\s\S]*?<\/\1Si
 const CHUKYDONVI_SELF_CLOSING_REGEX = /<CHUKYDONVI\b([^>]*)\/>/;
 const CHUKYDONVI_PAIRED_REGEX = /<CHUKYDONVI\b([^>]*)>([\s\S]*?)<\/CHUKYDONVI>/;
 
+function normalizeSignatureStructure(signatureXml) {
+  return signatureXml
+    .replace(/(<(?:[a-zA-Z0-9_-]+:)?Signature\b[^>]*?)\s+Id="[^"]*"/, '$1')
+    .replace(/(<(?:[a-zA-Z0-9_-]+:)?SignatureProperties\b[^>]*?)\s+xmlns=""/, '$1')
+    .replace(/(<(?:[a-zA-Z0-9_-]+:)?SignatureProperty\b[^>]*?)\s+Target="[^"]*"/, '$1');
+}
+
 /**
- * Di chuyển thẻ Signature vào trong thẻ CHUKYDONVI mà không làm thay đổi cấu trúc/encoding các thẻ khác.
+ * Di chuyển thẻ Signature vào trong thẻ CHUKYDONVI và chuẩn hóa cấu trúc BHXH.
  * @param {string} xmlContent
  * @returns {{ changed: boolean, status: string, message: string, content: string }}
  */
@@ -26,10 +33,20 @@ function moveSignatureToChukydonvi(xmlContent) {
 
   const pairedMatch = xmlContent.match(CHUKYDONVI_PAIRED_REGEX);
   if (pairedMatch && SIGNATURE_REGEX.test(pairedMatch[2])) {
+    const existingSig = pairedMatch[2].match(SIGNATURE_REGEX)[0];
+    const normalizedExisting = normalizeSignatureStructure(existingSig);
+    if (normalizedExisting !== existingSig) {
+      return {
+        changed: true,
+        status: 'moved',
+        message: 'Đã chuẩn hóa cấu trúc <Signature> trong <CHUKYDONVI>.',
+        content: xmlContent.replace(existingSig, normalizedExisting),
+      };
+    }
     return {
       changed: false,
       status: 'already_inside',
-      message: 'Thẻ <Signature> đã nằm sẵn bên trong <CHUKYDONVI>.',
+      message: 'Thẻ <Signature> đã nằm sẵn bên trong <CHUKYDONVI> và đúng cấu trúc.',
       content: xmlContent,
     };
   }
@@ -44,9 +61,9 @@ function moveSignatureToChukydonvi(xmlContent) {
     };
   }
 
-  const signatureXml = sigMatch[0];
+  const signatureXml = normalizeSignatureStructure(sigMatch[0]);
   // Xóa thẻ Signature ở vị trí cũ
-  let updated = xmlContent.slice(0, sigMatch.index) + xmlContent.slice(sigMatch.index + signatureXml.length);
+  let updated = xmlContent.slice(0, sigMatch.index) + xmlContent.slice(sigMatch.index + sigMatch[0].length);
 
   if (CHUKYDONVI_SELF_CLOSING_REGEX.test(updated)) {
     updated = updated.replace(CHUKYDONVI_SELF_CLOSING_REGEX, (_, attrs) => {

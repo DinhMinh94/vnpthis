@@ -276,4 +276,36 @@ router.get('/xem-by-maql', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/xml3176-portal/thanh-toan-list
+ * Lấy danh sách bệnh nhân màn hình Thanh toán khám bệnh (/api/ThanhToanRaVien)
+ */
+router.get('/thanh-toan-list', async (req, res) => {
+  try {
+    const token = extractToken(req);
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Thiếu token đăng nhập.' });
+    }
+
+    const baseUrl = sanitizeBaseUrl(req.query.baseUrl);
+    const tuNgay = (req.query.tuNgay || '').trim();
+    const denNgay = (req.query.denNgay || tuNgay).trim();
+    if (!tuNgay || !denNgay) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn Từ ngày và Đến ngày.' });
+    }
+
+    const qs = buildQueryString({ tuNgay, denNgay });
+    const response = await axios.get(`${baseUrl}/api/ThanhToanRaVien?${qs}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 30000
+    });
+
+    res.json({ success: true, data: Array.isArray(response.data) ? response.data : [] });
+  } catch (error) {
+    const status = error.response?.status || 500;
+    const msg = error.response?.data?.message || error.response?.data || error.message;
+    res.status(status).json({ success: false, message: typeof msg === 'string' ? msg : JSON.stringify(msg) });
+  }
+});
+
 module.exports = router;

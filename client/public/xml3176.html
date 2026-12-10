@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lấy XML 3176 - Cổng Ehis Điện Biên</title>
+  <title>Tải nhanh XML 3176 - Cổng Ehis Điện Biên</title>
   <link rel="icon" type="image/png" href="/logo.png" />
   <script src="/vendor/tailwind.min.js"></script>
   <script src="/vendor/vue.global.prod.js"></script>
@@ -18,9 +18,9 @@
     <!-- Header -->
     <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
       <div>
-        <h1 class="text-xl font-bold text-slate-900">Lấy XML 3176 từ cổng Ehis</h1>
+        <h1 class="text-xl font-bold text-slate-900">Tải nhanh XML 3176 - Cổng Ehis</h1>
         <p class="text-sm text-slate-500 mt-0.5">
-          Kết nối trực tiếp <code>{{ baseUrl }}</code> để tra cứu danh sách, xem trước và tải XML 3176 (có tùy chọn chuẩn hóa CHUKYDONVI).
+          Đăng nhập <code>{{ baseUrl }}</code> để lấy danh sách Thanh toán khám bệnh và tải nhanh hồ sơ XML của bệnh nhân đã thanh toán.
         </p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
@@ -79,194 +79,332 @@
       <p v-if="authError" class="mt-2 text-sm text-red-600">{{ authError }}</p>
     </div>
 
-    <!-- Quick fetch by MaQL (Thanh toán ra viện) -->
-    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-semibold text-slate-800">2. Lấy XML theo Mã QL (Thanh toán ra viện / Xuất viện)</h2>
-        <span class="text-xs text-slate-500">Hỗ trợ dán trực tiếp link <code>/vien-phi/thanh-toan-ra-vien?maQL=...&amp;ngayVao=...</code></span>
-      </div>
-
-      <div class="flex flex-col md:flex-row gap-2">
-        <input v-model="quickUrl" @input="parseQuickUrl" type="text" class="flex-1 px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg" placeholder="Dán URL thanh-toan-ra-vien vào đây để tự điền maQL & ngayVao..." />
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end">
-        <div class="md:col-span-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Mã QL (maQL / MA_LK)</label>
-          <input v-model="quick.maQL" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="261210041733061" />
-        </div>
-        <div class="md:col-span-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Ngày vào (ngayVao)</label>
-          <input v-model="quick.ngayVao" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="2026-12-10T16:11:11" />
-        </div>
-        <div class="md:col-span-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Ngày ra (để trống = Ngày vào)</label>
-          <input v-model="quick.ngayRa" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="YYYY-MM-DDTHH:mm:ss" />
-        </div>
-        <div class="md:col-span-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Loại hồ sơ</label>
-          <select v-model="quick.loai" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-            <option value="3">3 - Khám bệnh (Thanh toán ra viện)</option>
-            <option value="1">1 - Nội trú (Xuất viện)</option>
-            <option value="2">2 - Điều trị ngoại trú</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2 pt-1">
-        <button @click="fetchQuickXml({ preview: true, fixChuky: false })" :disabled="!token || quickLoading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-slate-800 hover:bg-slate-900 text-white disabled:opacity-50">
-          {{ quickLoading ? 'Đang lấy...' : 'Xem XML' }}
-        </button>
-        <button @click="fetchQuickXml({ preview: false, fixChuky: false })" :disabled="!token || quickLoading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50">
-          Tải XML gốc
-        </button>
-        <button @click="fetchQuickXml({ preview: false, fixChuky: true })" :disabled="!token || quickLoading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
-          Tải XML &amp; Chuẩn hóa CHUKYDONVI
-        </button>
-      </div>
-      <p v-if="quickError" class="text-sm text-red-600">{{ quickError }}</p>
+    <!-- Mode Tabs -->
+    <div class="flex gap-2 border-b border-slate-200">
+      <button
+        @click="activeTab = 'thanhtoan'"
+        :class="activeTab === 'thanhtoan' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-600 hover:text-slate-900'"
+        class="px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 transition"
+      >
+        Thanh toán khám bệnh (Tải nhanh XML)
+      </button>
+      <button
+        @click="activeTab = 'baocao'"
+        :class="activeTab === 'baocao' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-600 hover:text-slate-900'"
+        class="px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 transition"
+      >
+        Báo cáo XML 3176 &amp; Theo Mã QL
+      </button>
     </div>
 
-    <!-- Filters & Actions -->
-    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-      <h2 class="font-semibold text-slate-800">3. Bộ lọc báo cáo XML 3176</h2>
+    <!-- TAB 1: THANH TOAN KHAM BENH -->
+    <div v-show="activeTab === 'thanhtoan'" class="space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Từ ngày</label>
+            <input v-model="ttFilters.tuNgay" @change="fetchThanhToanList" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Đến ngày</label>
+            <input v-model="ttFilters.denNgay" @change="fetchThanhToanList" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Tìm kiếm (Tên / Mã BN / Mã QL)</label>
+            <input v-model="ttFilters.text" type="text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" placeholder="Lọc nhanh..." />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Trạng thái</label>
+            <select v-model="ttFilters.status" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="3">Đã thanh toán</option>
+              <option value="2">Đang chờ</option>
+              <option value="1">Tất cả</option>
+            </select>
+          </div>
+          <div class="md:col-span-3 flex gap-2">
+            <button @click="fetchThanhToanList" :disabled="!token || ttLoading" class="flex-1 px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50">
+              {{ ttLoading ? 'Đang tải...' : 'Lấy danh sách' }}
+            </button>
+          </div>
+        </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Từ ngày</label>
-          <input v-model="filters.tuNgay" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <input type="checkbox" v-model="ttFixChuky" class="rounded text-blue-600" />
+            <span>Tự động chuẩn hóa &lt;Signature&gt; vào &lt;CHUKYDONVI&gt; khi tải</span>
+          </label>
+
+          <button
+            @click="downloadAllThanhToanXml"
+            :disabled="!token || ttBatchDownloading || ttFilteredRows.filter(r => r.ngayRa).length === 0"
+            class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+          >
+            {{ ttBatchDownloading ? `Đang tải ${ttBatchProgress}...` : `Tải hàng loạt XML đã thanh toán (${ttFilteredRows.filter(r => r.ngayRa).length} HS)` }}
+          </button>
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Đến ngày</label>
-          <input v-model="filters.denNgay" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
-        </div>
-        <div class="md:col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Từ khóa (Mã BN / Họ tên / Mã LK)</label>
-          <input v-model="filters.keyword" @keyup.enter="fetchList(1)" type="text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" placeholder="Để trống để lấy tất cả..." />
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Đối tượng khám</label>
-          <select v-model="filters.doiTuongKham" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-            <option value="">Tất cả</option>
-            <option value="1">1 - BHYT</option>
-            <option value="2">2 - Thu phí</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Đối tượng sử dụng</label>
-          <select v-model="filters.doiTuongSuDung" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-            <option value="">Tất cả</option>
-            <option value="1">1 - Nội trú / Ngoại trú</option>
-            <option value="2">2</option>
-          </select>
-        </div>
+
+        <p v-if="ttError" class="text-sm text-red-600">{{ ttError }}</p>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-        <div class="flex flex-wrap items-center gap-4 text-sm">
-          <span class="text-xs font-medium text-slate-600">Trạng thái:</span>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" value="0" v-model="filters.trangThai" class="rounded text-blue-600" />
-            <span>0 - Chưa gửi / Chờ</span>
-          </label>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" value="1" v-model="filters.trangThai" class="rounded text-blue-600" />
-            <span>1 - Đã gửi / Thành công</span>
-          </label>
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-medium text-slate-600">Số dòng:</span>
-            <select v-model.number="filters.pageSize" @change="fetchList(1)" class="px-2 py-1 text-sm border border-slate-300 rounded-lg bg-white">
-              <option :value="10">10</option>
-              <option :value="20">20</option>
-              <option :value="50">50</option>
-              <option :value="100">100</option>
+      <!-- Thanh Toan Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <span class="text-sm font-semibold text-slate-800">
+            Danh sách Thanh toán khám bệnh ({{ ttFilteredRows.length }} / {{ ttRows.length }} hồ sơ)
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
+              <tr>
+                <th class="px-3 py-3 text-left">STT</th>
+                <th class="px-3 py-3 text-left">Mã BN</th>
+                <th class="px-3 py-3 text-left">Họ và tên</th>
+                <th class="px-3 py-3 text-left">Năm sinh</th>
+                <th class="px-3 py-3 text-left">Mã QL</th>
+                <th class="px-3 py-3 text-left">Ngày vào</th>
+                <th class="px-3 py-3 text-left">Thanh toán lúc</th>
+                <th class="px-3 py-3 text-center">Trạng thái</th>
+                <th class="px-3 py-3 text-center">Tải XML 3176</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+              <tr v-if="ttFilteredRows.length === 0">
+                <td colspan="9" class="px-4 py-10 text-center text-slate-400">
+                  {{ token ? 'Không có bệnh nhân nào khớp bộ lọc. Bấm "Lấy danh sách" để tải từ cổng.' : 'Vui lòng đăng nhập cổng Ehis ở mục 1.' }}
+                </td>
+              </tr>
+              <tr v-for="(row, idx) in ttFilteredRows" :key="row.maQL || idx" class="hover:bg-blue-50/40">
+                <td class="px-3 py-2.5 text-slate-500">{{ idx + 1 }}</td>
+                <td class="px-3 py-2.5 font-mono text-xs text-blue-700 font-semibold">{{ row.maBN }}</td>
+                <td class="px-3 py-2.5 font-medium text-slate-900">{{ row.hoTen }}</td>
+                <td class="px-3 py-2.5 text-xs text-slate-600">{{ row.namSinh || '-' }}</td>
+                <td class="px-3 py-2.5 font-mono text-xs">{{ row.maQL }}</td>
+                <td class="px-3 py-2.5 text-xs text-slate-600">{{ formatDateTime(row.ngayVao) }}</td>
+                <td class="px-3 py-2.5 text-xs text-slate-600">{{ row.ngayRa ? formatDateTime(row.ngayRa) : '-' }}</td>
+                <td class="px-3 py-2.5 text-center">
+                  <span v-if="row.ngayRa" class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">
+                    Đã thanh toán
+                  </span>
+                  <span v-else class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700">
+                    Đang chờ
+                  </span>
+                </td>
+                <td class="px-3 py-2.5 text-center whitespace-nowrap space-x-1">
+                  <button
+                    @click="downloadPatientXml(row, true)"
+                    :disabled="!row.ngayRa"
+                    class="px-2.5 py-1 text-xs font-medium rounded bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40"
+                  >
+                    Xem XML
+                  </button>
+                  <button
+                    @click="downloadPatientXml(row, false)"
+                    :disabled="!row.ngayRa"
+                    class="px-2.5 py-1 text-xs font-semibold rounded bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-40"
+                  >
+                    Tải XML
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: BAO CAO XML 3176 & THEO MA QL -->
+    <div v-show="activeTab === 'baocao'" class="space-y-5">
+      <!-- Quick fetch by MaQL (Thanh toán ra viện) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-semibold text-slate-800">2. Lấy XML theo Mã QL (Thanh toán ra viện / Xuất viện)</h2>
+          <span class="text-xs text-slate-500">Hỗ trợ dán trực tiếp link <code>/vien-phi/thanh-toan-ra-vien?maQL=...&amp;ngayVao=...</code></span>
+        </div>
+
+        <div class="flex flex-col md:flex-row gap-2">
+          <input v-model="quickUrl" @input="parseQuickUrl" type="text" class="flex-1 px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg" placeholder="Dán URL thanh-toan-ra-vien vào đây để tự điền maQL & ngayVao..." />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end">
+          <div class="md:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Mã QL (maQL / MA_LK)</label>
+            <input v-model="quick.maQL" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="261210041733061" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Ngày vào (ngayVao)</label>
+            <input v-model="quick.ngayVao" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="2026-12-10T16:11:11" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Ngày ra (để trống = Ngày vào)</label>
+            <input v-model="quick.ngayRa" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="YYYY-MM-DDTHH:mm:ss" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Loại hồ sơ</label>
+            <select v-model="quick.loai" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="3">3 - Khám bệnh (Thanh toán ra viện)</option>
+              <option value="1">1 - Nội trú (Xuất viện)</option>
+              <option value="2">2 - Điều trị ngoại trú</option>
             </select>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button @click="fetchList(1)" :disabled="!token || loadingList" class="px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50">
-            {{ loadingList ? 'Đang tải...' : 'Tìm kiếm / Lấy danh sách' }}
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button @click="fetchQuickXml({ preview: true, fixChuky: false })" :disabled="!token || quickLoading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-slate-800 hover:bg-slate-900 text-white disabled:opacity-50">
+            {{ quickLoading ? 'Đang lấy...' : 'Xem XML' }}
           </button>
-          <button @click="downloadXml({ fixChuky: false })" :disabled="!token || downloading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50">
-            {{ downloading ? 'Đang xuất...' : 'Tải XML theo bộ lọc' }}
+          <button @click="fetchQuickXml({ preview: false, fixChuky: false })" :disabled="!token || quickLoading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50">
+            Tải XML gốc
           </button>
-          <button @click="downloadXml({ fixChuky: true })" :disabled="!token || downloading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
+          <button @click="fetchQuickXml({ preview: false, fixChuky: true })" :disabled="!token || quickLoading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
             Tải XML &amp; Chuẩn hóa CHUKYDONVI
           </button>
         </div>
+        <p v-if="quickError" class="text-sm text-red-600">{{ quickError }}</p>
       </div>
 
-      <p v-if="listError" class="text-sm text-red-600">{{ listError }}</p>
-    </div>
+      <!-- Filters & Actions -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <h2 class="font-semibold text-slate-800">3. Bộ lọc báo cáo XML 3176</h2>
 
-    <!-- Results Table -->
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
-        <div class="text-sm font-semibold text-slate-800">
-          3. Danh sách hồ sơ XML 3176 ({{ total }} hồ sơ)
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Từ ngày</label>
+            <input v-model="filters.tuNgay" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Đến ngày</label>
+            <input v-model="filters.denNgay" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Từ khóa (Mã BN / Họ tên / Mã LK)</label>
+            <input v-model="filters.keyword" @keyup.enter="fetchList(1)" type="text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" placeholder="Để trống để lấy tất cả..." />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Đối tượng khám</label>
+            <select v-model="filters.doiTuongKham" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="">Tất cả</option>
+              <option value="1">1 - BHYT</option>
+              <option value="2">2 - Thu phí</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Đối tượng sử dụng</label>
+            <select v-model="filters.doiTuongSuDung" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="">Tất cả</option>
+              <option value="1">1 - Nội trú / Ngoại trú</option>
+              <option value="2">2</option>
+            </select>
+          </div>
         </div>
-        <div v-if="tongChiPhi !== null" class="text-sm text-slate-600">
-          Tổng chi phí: <span class="font-semibold text-slate-900">{{ formatMoney(tongChiPhi) }}</span>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <div class="flex flex-wrap items-center gap-4 text-sm">
+            <span class="text-xs font-medium text-slate-600">Trạng thái:</span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" value="0" v-model="filters.trangThai" class="rounded text-blue-600" />
+              <span>0 - Chưa gửi / Chờ</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" value="1" v-model="filters.trangThai" class="rounded text-blue-600" />
+              <span>1 - Đã gửi / Thành công</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium text-slate-600">Số dòng:</span>
+              <select v-model.number="filters.pageSize" @change="fetchList(1)" class="px-2 py-1 text-sm border border-slate-300 rounded-lg bg-white">
+                <option :value="10">10</option>
+                <option :value="20">20</option>
+                <option :value="50">50</option>
+                <option :value="100">100</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button @click="fetchList(1)" :disabled="!token || loadingList" class="px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50">
+              {{ loadingList ? 'Đang tải...' : 'Tìm kiếm / Lấy danh sách' }}
+            </button>
+            <button @click="downloadXml({ fixChuky: false })" :disabled="!token || downloading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50">
+              {{ downloading ? 'Đang xuất...' : 'Tải XML theo bộ lọc' }}
+            </button>
+            <button @click="downloadXml({ fixChuky: true })" :disabled="!token || downloading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
+              Tải XML &amp; Chuẩn hóa CHUKYDONVI
+            </button>
+          </div>
         </div>
+
+        <p v-if="listError" class="text-sm text-red-600">{{ listError }}</p>
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
-            <tr>
-              <th class="px-3 py-3 text-left">STT</th>
-              <th class="px-3 py-3 text-left">Mã LK</th>
-              <th class="px-3 py-3 text-left">Mã BN</th>
-              <th class="px-3 py-3 text-left">Họ và tên</th>
-              <th class="px-3 py-3 text-left">Mã thẻ BHYT</th>
-              <th class="px-3 py-3 text-left">Ngày vào / ra</th>
-              <th class="px-3 py-3 text-left">Mã bệnh</th>
-              <th class="px-3 py-3 text-right">Tổng chi phí</th>
-              <th class="px-3 py-3 text-center">Thao tác XML</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100 bg-white">
-            <tr v-if="rows.length === 0">
-              <td colspan="9" class="px-4 py-10 text-center text-slate-400">
-                {{ token ? 'Chưa có dữ liệu. Bấm "Tìm kiếm / Lấy danh sách" để tải hồ sơ.' : 'Vui lòng đăng nhập cổng Ehis ở mục 1.' }}
-              </td>
-            </tr>
-            <tr v-for="(row, idx) in rows" :key="row.maLK || row.maBN || idx" class="hover:bg-blue-50/40">
-              <td class="px-3 py-2.5 text-slate-500">{{ (filters.page - 1) * filters.pageSize + idx + 1 }}</td>
-              <td class="px-3 py-2.5 font-mono text-xs">{{ row.maLK || row.ma_lk || '-' }}</td>
-              <td class="px-3 py-2.5 font-mono text-xs">{{ row.maBN || row.ma_bn || '-' }}</td>
-              <td class="px-3 py-2.5 font-medium text-slate-900">{{ row.hoTen || row.ho_ten || '-' }}</td>
-              <td class="px-3 py-2.5 font-mono text-xs">{{ row.maThe || row.ma_the || '-' }}</td>
-              <td class="px-3 py-2.5 text-xs text-slate-600">
-                <div>Vào: {{ row.ngayVao || row.ngay_vao || '-' }}</div>
-                <div>Ra: {{ row.ngayRa || row.ngay_ra || '-' }}</div>
-              </td>
-              <td class="px-3 py-2.5 font-mono text-xs">{{ row.maBenhChinh || row.maBenh || row.ma_benh_chinh || '-' }}</td>
-              <td class="px-3 py-2.5 text-right font-medium">{{ formatMoney(row.tTongChi || row.tongChiPhi || row.t_tongchi) }}</td>
-              <td class="px-3 py-2.5 text-center whitespace-nowrap space-x-1">
-                <button @click="previewRowXml(row)" class="px-2.5 py-1 text-xs font-medium rounded bg-slate-100 hover:bg-slate-200 text-slate-700">
-                  Xem XML
-                </button>
-                <button @click="downloadXml({ maBN: row.maBN || row.ma_bn, fixChuky: true })" class="px-2.5 py-1 text-xs font-medium rounded bg-blue-600 hover:bg-blue-700 text-white">
-                  Tải XML
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <!-- Results Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+          <div class="text-sm font-semibold text-slate-800">
+            Danh sách báo cáo XML 3176 ({{ total }} hồ sơ)
+          </div>
+          <div v-if="tongChiPhi !== null" class="text-sm text-slate-600">
+            Tổng chi phí: <span class="font-semibold text-slate-900">{{ formatMoney(tongChiPhi) }}</span>
+          </div>
+        </div>
 
-      <!-- Pagination -->
-      <div v-if="total > 0" class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-sm">
-        <span class="text-slate-600">Trang {{ filters.page }} / {{ totalPages }}</span>
-        <div class="flex gap-2">
-          <button @click="fetchList(filters.page - 1)" :disabled="filters.page <= 1 || loadingList" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">
-            Trang trước
-          </button>
-          <button @click="fetchList(filters.page + 1)" :disabled="filters.page >= totalPages || loadingList" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">
-            Trang sau
-          </button>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
+              <tr>
+                <th class="px-3 py-3 text-left">STT</th>
+                <th class="px-3 py-3 text-left">Mã LK</th>
+                <th class="px-3 py-3 text-left">Mã BN</th>
+                <th class="px-3 py-3 text-left">Họ và tên</th>
+                <th class="px-3 py-3 text-left">Mã thẻ BHYT</th>
+                <th class="px-3 py-3 text-left">Ngày vào / ra</th>
+                <th class="px-3 py-3 text-left">Mã bệnh</th>
+                <th class="px-3 py-3 text-right">Tổng chi phí</th>
+                <th class="px-3 py-3 text-center">Thao tác XML</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+              <tr v-if="rows.length === 0">
+                <td colspan="9" class="px-4 py-10 text-center text-slate-400">
+                  {{ token ? 'Chưa có dữ liệu. Bấm "Tìm kiếm / Lấy danh sách" để tải hồ sơ.' : 'Vui lòng đăng nhập cổng Ehis ở mục 1.' }}
+                </td>
+              </tr>
+              <tr v-for="(row, idx) in rows" :key="row.maLK || row.maBN || idx" class="hover:bg-blue-50/40">
+                <td class="px-3 py-2.5 text-slate-500">{{ (filters.page - 1) * filters.pageSize + idx + 1 }}</td>
+                <td class="px-3 py-2.5 font-mono text-xs">{{ row.maLK || row.ma_lk || '-' }}</td>
+                <td class="px-3 py-2.5 font-mono text-xs">{{ row.maBN || row.ma_bn || '-' }}</td>
+                <td class="px-3 py-2.5 font-medium text-slate-900">{{ row.hoTen || row.ho_ten || '-' }}</td>
+                <td class="px-3 py-2.5 font-mono text-xs">{{ row.maThe || row.ma_the || '-' }}</td>
+                <td class="px-3 py-2.5 text-xs text-slate-600">
+                  <div>Vào: {{ row.ngayVao || row.ngay_vao || '-' }}</div>
+                  <div>Ra: {{ row.ngayRa || row.ngay_ra || '-' }}</div>
+                </td>
+                <td class="px-3 py-2.5 font-mono text-xs">{{ row.maBenhChinh || row.maBenh || row.ma_benh_chinh || '-' }}</td>
+                <td class="px-3 py-2.5 text-right font-medium">{{ formatMoney(row.tTongChi || row.tongChiPhi || row.t_tongchi) }}</td>
+                <td class="px-3 py-2.5 text-center whitespace-nowrap space-x-1">
+                  <button @click="previewRowXml(row)" class="px-2.5 py-1 text-xs font-medium rounded bg-slate-100 hover:bg-slate-200 text-slate-700">
+                    Xem XML
+                  </button>
+                  <button @click="downloadXml({ maBN: row.maBN || row.ma_bn, fixChuky: true })" class="px-2.5 py-1 text-xs font-medium rounded bg-blue-600 hover:bg-blue-700 text-white">
+                    Tải XML
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div v-if="total > 0" class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-sm">
+          <span class="text-slate-600">Trang {{ filters.page }} / {{ totalPages }}</span>
+          <div class="flex gap-2">
+            <button @click="fetchList(filters.page - 1)" :disabled="filters.page <= 1 || loadingList" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">
+              Trang trước
+            </button>
+            <button @click="fetchList(filters.page + 1)" :disabled="filters.page >= totalPages || loadingList" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">
+              Trang sau
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -294,10 +432,13 @@
   </div>
 
   <script>
-    const { createApp, ref, computed } = Vue;
+    const { createApp, ref, computed, onMounted } = Vue;
 
     createApp({
       setup() {
+        const today = new Date().toISOString().slice(0, 10);
+        const activeTab = ref('thanhtoan');
+
         const baseUrl = ref(localStorage.getItem('ehis_base_url') || 'https://beta.dienbien.org.vn');
         const userName = ref(localStorage.getItem('ehis_username') || '');
         const password = ref('');
@@ -307,6 +448,35 @@
 
         const loadingAuth = ref(false);
         const authError = ref('');
+
+        // Tab 1: Thanh toan kham benh
+        const ttFilters = ref({
+          tuNgay: today,
+          denNgay: today,
+          text: '',
+          status: '3' // 3 = Đã thanh toán
+        });
+        const ttRows = ref([]);
+        const ttLoading = ref(false);
+        const ttError = ref('');
+        const ttFixChuky = ref(true);
+        const ttBatchDownloading = ref(false);
+        const ttBatchProgress = ref('');
+
+        const ttFilteredRows = computed(() => {
+          const q = (ttFilters.value.text || '').trim().toLowerCase();
+          const st = ttFilters.value.status;
+          return ttRows.value.filter((item) => {
+            const matchText = !q ||
+              (item.hoTen || '').toLowerCase().includes(q) ||
+              (item.maBN || '').toLowerCase().includes(q) ||
+              (item.maQL || '').toLowerCase().includes(q);
+            const matchStatus = st === '3' ? Boolean(item.ngayRa) : (st === '2' ? !item.ngayRa : true);
+            return matchText && matchStatus;
+          });
+        });
+
+        // Tab 2: Bao cao + Quick MaQL
         const loadingList = ref(false);
         const listError = ref('');
         const downloading = ref(false);
@@ -322,8 +492,8 @@
         const quickError = ref('');
 
         const filters = ref({
-          tuNgay: '2026-12-09',
-          denNgay: '2026-12-10',
+          tuNgay: today,
+          denNgay: today,
           keyword: '',
           doiTuongKham: '1',
           doiTuongSuDung: '1',
@@ -360,7 +530,7 @@
             localStorage.setItem('ehis_token', token.value);
             localStorage.setItem('ehis_user_info', JSON.stringify(userInfo.value));
             password.value = '';
-            await fetchList(1);
+            await fetchThanhToanList();
           } catch (err) {
             authError.value = err.response?.data?.message || err.message || 'Đăng nhập thất bại.';
           } finally {
@@ -378,15 +548,106 @@
           localStorage.setItem('ehis_user_info', JSON.stringify(userInfo.value));
           manualToken.value = '';
           authError.value = '';
+          fetchThanhToanList();
         }
 
         function logout() {
           token.value = '';
           userInfo.value = {};
+          ttRows.value = [];
           rows.value = [];
           total.value = 0;
           localStorage.removeItem('ehis_token');
           localStorage.removeItem('ehis_user_info');
+        }
+
+        async function fetchThanhToanList() {
+          if (!token.value) return;
+          ttError.value = '';
+          ttLoading.value = true;
+          try {
+            const params = new URLSearchParams({
+              baseUrl: baseUrl.value,
+              tuNgay: ttFilters.value.tuNgay,
+              denNgay: ttFilters.value.denNgay
+            });
+            const res = await axios.get(`/api/xml3176-portal/thanh-toan-list?${params.toString()}`, {
+              headers: { 'x-ehis-token': token.value }
+            });
+            ttRows.value = res.data.data || [];
+          } catch (err) {
+            ttError.value = err.response?.status === 401
+              ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.'
+              : (err.response?.data?.message || err.message || 'Lỗi tải danh sách Thanh toán.');
+          } finally {
+            ttLoading.value = false;
+          }
+        }
+
+        function triggerBlobDownload(blob, filename) {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        }
+
+        async function downloadPatientXml(row, preview = false) {
+          if (!token.value || !row?.maQL) return;
+          ttError.value = '';
+          try {
+            const params = new URLSearchParams({
+              baseUrl: baseUrl.value,
+              maQL: row.maQL,
+              ngayVao: row.ngayVao,
+              ngayRa: row.ngayRa || row.ngayVao,
+              loai: '3'
+            });
+            if (ttFixChuky.value) params.set('fixChuky', '1');
+            if (preview) params.set('preview', '1');
+
+            if (preview) {
+              const res = await axios.get(`/api/xml3176-portal/xem-by-maql?${params.toString()}`, {
+                headers: { 'x-ehis-token': token.value }
+              });
+              previewModal.value = {
+                open: true,
+                filename: `${row.maBN || row.maQL}_${row.hoTen || ''}.xml`,
+                xml: res.data.xml || '',
+                copied: false
+              };
+            } else {
+              const res = await axios.get(`/api/xml3176-portal/xem-by-maql?${params.toString()}`, {
+                headers: { 'x-ehis-token': token.value },
+                responseType: 'blob'
+              });
+              const safeName = (row.hoTen || '').replace(/[\\/:*?"<>|]/g, '').trim();
+              const filename = `${row.maBN || row.maQL}_${safeName || 'hoso'}.xml`;
+              triggerBlobDownload(res.data, filename);
+            }
+          } catch (err) {
+            ttError.value = err.response?.data?.message || err.message || `Lỗi tải XML bệnh nhân ${row.maBN || row.maQL}.`;
+          }
+        }
+
+        async function downloadAllThanhToanXml() {
+          const paidRows = ttFilteredRows.value.filter((r) => r.ngayRa);
+          if (!paidRows.length) return;
+          ttError.value = '';
+          ttBatchDownloading.value = true;
+          try {
+            for (let i = 0; i < paidRows.length; i++) {
+              ttBatchProgress.value = `${i + 1}/${paidRows.length}`;
+              await downloadPatientXml(paidRows[i], false);
+              await new Promise((r) => setTimeout(r, 200));
+            }
+          } finally {
+            ttBatchDownloading.value = false;
+            ttBatchProgress.value = '';
+          }
         }
 
         function buildFilterParams(extra = {}) {
@@ -424,11 +685,9 @@
             total.value = payload.total ?? rows.value.length;
             tongChiPhi.value = payload.tongChiPhi ?? null;
           } catch (err) {
-            if (err.response?.status === 401) {
-              listError.value = 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.';
-            } else {
-              listError.value = err.response?.data?.message || err.message || 'Lỗi tải danh sách.';
-            }
+            listError.value = err.response?.status === 401
+              ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.'
+              : (err.response?.data?.message || err.message || 'Lỗi tải danh sách.');
           } finally {
             loadingList.value = false;
           }
@@ -450,15 +709,7 @@
             const disposition = res.headers['content-disposition'] || '';
             const match = disposition.match(/filename="?([^"]+)"?/i);
             const filename = match ? match[1] : `xml3176_${opts.maBN || 'export'}.xml`;
-
-            const url = URL.createObjectURL(res.data);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
+            triggerBlobDownload(res.data, filename);
           } catch (err) {
             listError.value = err.response?.data?.message || err.message || 'Lỗi tải file XML.';
           } finally {
@@ -484,24 +735,6 @@
           } catch (err) {
             listError.value = err.response?.data?.message || err.message || 'Không xem được XML.';
           }
-        }
-
-        async function copyPreviewXml() {
-          await navigator.clipboard.writeText(previewModal.value.xml);
-          previewModal.value.copied = true;
-          setTimeout(() => { previewModal.value.copied = false; }, 2000);
-        }
-
-        function downloadPreviewXml() {
-          const blob = new Blob([previewModal.value.xml], { type: 'application/xml;charset=utf-8' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = previewModal.value.filename;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          URL.revokeObjectURL(url);
         }
 
         function parseQuickUrl() {
@@ -548,15 +781,7 @@
               const disposition = res.headers['content-disposition'] || '';
               const match = disposition.match(/filename="?([^"]+)"?/i);
               const filename = match ? match[1] : `xml3176_${quick.value.maQL}.xml`;
-
-              const url = URL.createObjectURL(res.data);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = filename;
-              document.body.appendChild(a);
-              a.click();
-              a.remove();
-              URL.revokeObjectURL(url);
+              triggerBlobDownload(res.data, filename);
             }
           } catch (err) {
             quickError.value = err.response?.data?.message || err.message || 'Không lấy được XML.';
@@ -565,13 +790,36 @@
           }
         }
 
+        async function copyPreviewXml() {
+          await navigator.clipboard.writeText(previewModal.value.xml);
+          previewModal.value.copied = true;
+          setTimeout(() => { previewModal.value.copied = false; }, 2000);
+        }
+
+        function downloadPreviewXml() {
+          const blob = new Blob([previewModal.value.xml], { type: 'application/xml;charset=utf-8' });
+          triggerBlobDownload(blob, previewModal.value.filename);
+        }
+
         function formatMoney(val) {
           if (val === undefined || val === null || val === '') return '-';
           const num = Number(val);
           return Number.isNaN(num) ? val : num.toLocaleString('vi-VN') + ' đ';
         }
 
+        function formatDateTime(val) {
+          if (!val) return '-';
+          return String(val).replace('T', ' ').slice(0, 16);
+        }
+
+        onMounted(() => {
+          if (token.value) {
+            fetchThanhToanList();
+          }
+        });
+
         return {
+          activeTab,
           baseUrl,
           userName,
           password,
@@ -580,6 +828,17 @@
           userInfo,
           loadingAuth,
           authError,
+          ttFilters,
+          ttRows,
+          ttFilteredRows,
+          ttLoading,
+          ttError,
+          ttFixChuky,
+          ttBatchDownloading,
+          ttBatchProgress,
+          fetchThanhToanList,
+          downloadPatientXml,
+          downloadAllThanhToanXml,
           loadingList,
           listError,
           downloading,
@@ -603,7 +862,8 @@
           previewRowXml,
           copyPreviewXml,
           downloadPreviewXml,
-          formatMoney
+          formatMoney,
+          formatDateTime
         };
       }
     }).mount('#app');

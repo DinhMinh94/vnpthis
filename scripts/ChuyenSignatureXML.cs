@@ -66,6 +66,7 @@ namespace ChuyenSignatureXML
         private readonly List<string> _pendingFiles = new List<string>();
         private readonly CheckBox _chkInPlace;
         private readonly CheckBox _chkOpenFolder;
+        private readonly CheckBox _chkClearSigOnSplit;
         private readonly Button _btnConvert;
         private readonly Button _btnSplit;
         private readonly TextBox _txtLog;
@@ -152,8 +153,8 @@ namespace ChuyenSignatureXML
             _chkInPlace = new CheckBox
             {
                 Text = "Ghi đè trực tiếp lên file gốc (bỏ chọn để xuất file *_fixed.xml)",
-                Location = new Point(16, 92),
-                Size = new Size(440, 24),
+                Location = new Point(16, 90),
+                Size = new Size(440, 22),
                 Checked = false
             };
             Controls.Add(_chkInPlace);
@@ -161,12 +162,21 @@ namespace ChuyenSignatureXML
             _chkOpenFolder = new CheckBox
             {
                 Text = "Tự động mở nơi lưu sau khi chuyển",
-                Location = new Point(465, 92),
-                Size = new Size(250, 24),
+                Location = new Point(465, 90),
+                Size = new Size(260, 22),
                 Checked = true,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
             Controls.Add(_chkOpenFolder);
+
+            _chkClearSigOnSplit = new CheckBox
+            {
+                Text = "Xóa chữ ký cũ khi tách (<CHUKYDONVI />) để ký lại bằng SmartCA / USB Token",
+                Location = new Point(16, 114),
+                Size = new Size(560, 22),
+                Checked = true
+            };
+            Controls.Add(_chkClearSigOnSplit);
 
             _txtLog = new TextBox
             {
@@ -176,8 +186,8 @@ namespace ChuyenSignatureXML
                 WordWrap = false,
                 BackColor = Color.White,
                 Font = new Font("Consolas", 9.5f),
-                Location = new Point(16, 124),
-                Size = new Size(690, 312),
+                Location = new Point(16, 142),
+                Size = new Size(716, 294),
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 AllowDrop = true
             };
@@ -405,8 +415,10 @@ namespace ChuyenSignatureXML
                 {
                     Encoding encoding;
                     string raw = ReadXmlPreserveBom(filePath, out encoding);
-                    ProcessResult normalized = MoveSignatureToChukydonviForSplit(raw);
-                    List<string> splitContents = SplitXmlByHoso(normalized.Content);
+                    string prepared = _chkClearSigOnSplit.Checked
+                        ? ClearSignatureForResign(raw)
+                        : MoveSignatureToChukydonviForSplit(raw).Content;
+                    List<string> splitContents = SplitXmlByHoso(prepared);
 
                     if (splitContents.Count == 0)
                     {
@@ -433,7 +445,9 @@ namespace ChuyenSignatureXML
                         totalCreated++;
                     }
 
-                    string sigNote = normalized.Changed ? " (đã chuyển & chuẩn hóa Signature)" : "";
+                    string sigNote = _chkClearSigOnSplit.Checked
+                        ? " (đã xóa chữ ký cũ về <CHUKYDONVI /> để ký lại)"
+                        : "";
                     AppendLog(string.Format("[TÁCH & CHUYỂN OK] {0} -> {1} file{2} tại {3}", fileName, splitContents.Count, sigNote, outDir));
                 }
                 catch (Exception ex)
@@ -458,6 +472,15 @@ namespace ChuyenSignatureXML
             {
                 OpenOutputLocations(new List<string>(), outputDirs);
             }
+        }
+
+        private static string ClearSignatureForResign(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return raw;
+            string cleared = SignatureRegex.Replace(raw, string.Empty);
+            cleared = ChukyPairedRegex.Replace(cleared, "<CHUKYDONVI />");
+            cleared = ChukySelfClosingRegex.Replace(cleared, "<CHUKYDONVI />");
+            return cleared;
         }
 
         private static ProcessResult MoveSignatureToChukydonviForSplit(string raw)

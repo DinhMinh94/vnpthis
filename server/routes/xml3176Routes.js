@@ -90,7 +90,7 @@ router.post('/login', async (req, res) => {
     }
 
     const response = await axios.post(
-      `${baseUrl}/api/auth`,
+      `${baseUrl}/api/api/auth`,
       { userName, password },
       { headers: { 'Content-Type': 'application/json' }, timeout: 15000 }
     );
@@ -140,7 +140,7 @@ router.get('/list', async (req, res) => {
       trangThai: req.query.trangThai
     });
 
-    const response = await axios.get(`${baseUrl}/api/xml3176/getbaocaoxml130?${qs}`, {
+    const response = await axios.get(`${baseUrl}/api/api/xml3176/getbaocaoxml130?${qs}`, {
       headers: { Authorization: `Bearer ${token}` },
       timeout: 30000
     });
@@ -175,7 +175,7 @@ router.get('/download', async (req, res) => {
       maBN: req.query.maBN
     });
 
-    const response = await axios.get(`${baseUrl}/api/xml3176/xml130theongay?${qs}`, {
+    const response = await axios.get(`${baseUrl}/api/api/xml3176/xml130theongay?${qs}`, {
       headers: { Authorization: `Bearer ${token}` },
       responseType: 'arraybuffer',
       timeout: 60000
@@ -241,7 +241,7 @@ router.get('/xem-by-maql', async (req, res) => {
       loai
     });
 
-    const response = await axios.get(`${baseUrl}/api/${loaiApi}/xemxml130?${qs}`, {
+    const response = await axios.get(`${baseUrl}/api/api/${loaiApi}/xemxml130?${qs}`, {
       headers: { Authorization: `Bearer ${token}` },
       responseType: 'arraybuffer',
       timeout: 60000
@@ -295,7 +295,7 @@ router.get('/thanh-toan-list', async (req, res) => {
     }
 
     const qs = buildQueryString({ tuNgay, denNgay });
-    const response = await axios.get(`${baseUrl}/api/ThanhToanRaVien?${qs}`, {
+    const response = await axios.get(`${baseUrl}/api/api/ThanhToanRaVien?${qs}`, {
       headers: { Authorization: `Bearer ${token}` },
       timeout: 30000
     });

@@ -72,17 +72,17 @@ namespace ChuyenSignatureXML
             _initialPaths = initialPaths ?? Array.Empty<string>();
 
             Text = "Chuyển thẻ Signature vào CHUKYDONVI (XML BHXH)";
-            Size = new Size(740, 520);
-            MinimumSize = new Size(640, 420);
+            Size = new Size(760, 520);
+            MinimumSize = new Size(740, 420);
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9.5f);
             AllowDrop = true;
 
             var lblTitle = new Label
             {
-                Text = "Kéo thả file XML / thư mục vào đây hoặc bấm chọn file, sau đó bấm nút Chuyển đổi:",
+                Text = "Kéo thả file XML / thư mục vào đây hoặc bấm chọn file, sau đó chọn Chuyển đổi hoặc Tách & Chuyển đổi:",
                 Location = new Point(16, 14),
-                Size = new Size(690, 24),
+                Size = new Size(716, 24),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
             Controls.Add(lblTitle);
@@ -91,7 +91,7 @@ namespace ChuyenSignatureXML
             {
                 Text = "Chọn file XML...",
                 Location = new Point(16, 46),
-                Size = new Size(135, 36)
+                Size = new Size(125, 36)
             };
             btnSelectFiles.Click += OnSelectFilesClick;
             Controls.Add(btnSelectFiles);
@@ -99,8 +99,8 @@ namespace ChuyenSignatureXML
             var btnSelectFolder = new Button
             {
                 Text = "Chọn thư mục...",
-                Location = new Point(161, 46),
-                Size = new Size(135, 36)
+                Location = new Point(148, 46),
+                Size = new Size(125, 36)
             };
             btnSelectFolder.Click += OnSelectFolderClick;
             Controls.Add(btnSelectFolder);
@@ -108,8 +108,8 @@ namespace ChuyenSignatureXML
             _btnConvert = new Button
             {
                 Text = "Chuyển đổi",
-                Location = new Point(304, 46),
-                Size = new Size(140, 36),
+                Location = new Point(280, 46),
+                Size = new Size(145, 36),
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -122,9 +122,9 @@ namespace ChuyenSignatureXML
 
             _btnSplit = new Button
             {
-                Text = "Tách từng HOSO",
-                Location = new Point(452, 46),
-                Size = new Size(136, 36),
+                Text = "Tách & Chuyển đổi",
+                Location = new Point(432, 46),
+                Size = new Size(155, 36),
                 BackColor = Color.FromArgb(22, 163, 74),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -138,8 +138,8 @@ namespace ChuyenSignatureXML
             var btnClear = new Button
             {
                 Text = "Xóa danh sách",
-                Location = new Point(596, 46),
-                Size = new Size(110, 36),
+                Location = new Point(626, 46),
+                Size = new Size(106, 36),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
             btnClear.Click += OnClearClick;
@@ -313,7 +313,7 @@ namespace ChuyenSignatureXML
                 ? string.Format("Chuyển đổi ({0} file)", _pendingFiles.Count)
                 : "Chuyển đổi";
             _btnSplit.Enabled = _pendingFiles.Count > 0;
-            _lblStatus.Text = string.Format("Đã thêm {0} file (Tổng chờ xử lý: {1} file). Chọn 'Chuyển đổi' hoặc 'Tách từng HOSO'.",
+            _lblStatus.Text = string.Format("Đã thêm {0} file (Tổng chờ xử lý: {1} file). Chọn 'Chuyển đổi' hoặc 'Tách & Chuyển đổi'.",
                 added, _pendingFiles.Count);
         }
 
@@ -429,7 +429,8 @@ namespace ChuyenSignatureXML
                         totalCreated++;
                     }
 
-                    AppendLog(string.Format("[TÁCH OK] {0} -> {1} file tại {2}", fileName, splitContents.Count, outDir));
+                    string sigNote = normalized.Changed ? " (đã chuyển & chuẩn hóa Signature)" : "";
+                    AppendLog(string.Format("[TÁCH & CHUYỂN OK] {0} -> {1} file{2} tại {3}", fileName, splitContents.Count, sigNote, outDir));
                 }
                 catch (Exception ex)
                 {

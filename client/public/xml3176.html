@@ -79,9 +79,57 @@
       <p v-if="authError" class="mt-2 text-sm text-red-600">{{ authError }}</p>
     </div>
 
+    <!-- Quick fetch by MaQL (Thanh toán ra viện) -->
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-semibold text-slate-800">2. Lấy XML theo Mã QL (Thanh toán ra viện / Xuất viện)</h2>
+        <span class="text-xs text-slate-500">Hỗ trợ dán trực tiếp link <code>/vien-phi/thanh-toan-ra-vien?maQL=...&amp;ngayVao=...</code></span>
+      </div>
+
+      <div class="flex flex-col md:flex-row gap-2">
+        <input v-model="quickUrl" @input="parseQuickUrl" type="text" class="flex-1 px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg" placeholder="Dán URL thanh-toan-ra-vien vào đây để tự điền maQL & ngayVao..." />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-3">
+          <label class="block text-xs font-medium text-slate-600 mb-1">Mã QL (maQL / MA_LK)</label>
+          <input v-model="quick.maQL" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="261210041733061" />
+        </div>
+        <div class="md:col-span-3">
+          <label class="block text-xs font-medium text-slate-600 mb-1">Ngày vào (ngayVao)</label>
+          <input v-model="quick.ngayVao" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="2026-12-10T16:11:11" />
+        </div>
+        <div class="md:col-span-3">
+          <label class="block text-xs font-medium text-slate-600 mb-1">Ngày ra (để trống = Ngày vào)</label>
+          <input v-model="quick.ngayRa" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="YYYY-MM-DDTHH:mm:ss" />
+        </div>
+        <div class="md:col-span-3">
+          <label class="block text-xs font-medium text-slate-600 mb-1">Loại hồ sơ</label>
+          <select v-model="quick.loai" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+            <option value="3">3 - Khám bệnh (Thanh toán ra viện)</option>
+            <option value="1">1 - Nội trú (Xuất viện)</option>
+            <option value="2">2 - Điều trị ngoại trú</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <button @click="fetchQuickXml({ preview: true, fixChuky: false })" :disabled="!token || quickLoading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-slate-800 hover:bg-slate-900 text-white disabled:opacity-50">
+          {{ quickLoading ? 'Đang lấy...' : 'Xem XML' }}
+        </button>
+        <button @click="fetchQuickXml({ preview: false, fixChuky: false })" :disabled="!token || quickLoading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50">
+          Tải XML gốc
+        </button>
+        <button @click="fetchQuickXml({ preview: false, fixChuky: true })" :disabled="!token || quickLoading" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
+          Tải XML &amp; Chuẩn hóa CHUKYDONVI
+        </button>
+      </div>
+      <p v-if="quickError" class="text-sm text-red-600">{{ quickError }}</p>
+    </div>
+
     <!-- Filters & Actions -->
     <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-      <h2 class="font-semibold text-slate-800">2. Bộ lọc báo cáo XML 3176</h2>
+      <h2 class="font-semibold text-slate-800">3. Bộ lọc báo cáo XML 3176</h2>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
         <div>
@@ -262,6 +310,16 @@
         const loadingList = ref(false);
         const listError = ref('');
         const downloading = ref(false);
+
+        const quickUrl = ref('https://beta.dienbien.org.vn/vien-phi/thanh-toan-ra-vien?maQL=261210041733061&ngayVao=2026-12-10T16:11:11');
+        const quick = ref({
+          maQL: '261210041733061',
+          ngayVao: '2026-12-10T16:11:11',
+          ngayRa: '',
+          loai: '3'
+        });
+        const quickLoading = ref(false);
+        const quickError = ref('');
 
         const filters = ref({
           tuNgay: '2026-12-09',
@@ -446,6 +504,67 @@
           URL.revokeObjectURL(url);
         }
 
+        function parseQuickUrl() {
+          try {
+            const url = new URL(quickUrl.value.trim());
+            const maQL = url.searchParams.get('maQL');
+            const ngayVao = url.searchParams.get('ngayVao');
+            const loaiBA = url.searchParams.get('loaiBA');
+            if (maQL) quick.value.maQL = maQL;
+            if (ngayVao) quick.value.ngayVao = ngayVao;
+            if (loaiBA) quick.value.loai = loaiBA;
+          } catch (_) {}
+        }
+
+        async function fetchQuickXml({ preview = false, fixChuky = false } = {}) {
+          if (!token.value) return;
+          quickError.value = '';
+          quickLoading.value = true;
+          try {
+            const params = new URLSearchParams();
+            params.set('baseUrl', baseUrl.value);
+            params.set('maQL', quick.value.maQL.trim());
+            params.set('ngayVao', quick.value.ngayVao.trim());
+            if (quick.value.ngayRa.trim()) params.set('ngayRa', quick.value.ngayRa.trim());
+            params.set('loai', quick.value.loai || '3');
+            if (fixChuky) params.set('fixChuky', '1');
+            if (preview) params.set('preview', '1');
+
+            if (preview) {
+              const res = await axios.get(`/api/xml3176-portal/xem-by-maql?${params.toString()}`, {
+                headers: { 'x-ehis-token': token.value }
+              });
+              previewModal.value = {
+                open: true,
+                filename: res.data.filename || `xml3176_${quick.value.maQL}.xml`,
+                xml: res.data.xml || '',
+                copied: false
+              };
+            } else {
+              const res = await axios.get(`/api/xml3176-portal/xem-by-maql?${params.toString()}`, {
+                headers: { 'x-ehis-token': token.value },
+                responseType: 'blob'
+              });
+              const disposition = res.headers['content-disposition'] || '';
+              const match = disposition.match(/filename="?([^"]+)"?/i);
+              const filename = match ? match[1] : `xml3176_${quick.value.maQL}.xml`;
+
+              const url = URL.createObjectURL(res.data);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = filename;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              URL.revokeObjectURL(url);
+            }
+          } catch (err) {
+            quickError.value = err.response?.data?.message || err.message || 'Không lấy được XML.';
+          } finally {
+            quickLoading.value = false;
+          }
+        }
+
         function formatMoney(val) {
           if (val === undefined || val === null || val === '') return '-';
           const num = Number(val);
@@ -464,6 +583,12 @@
           loadingList,
           listError,
           downloading,
+          quickUrl,
+          quick,
+          quickLoading,
+          quickError,
+          parseQuickUrl,
+          fetchQuickXml,
           filters,
           rows,
           total,

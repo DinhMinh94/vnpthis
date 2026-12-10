@@ -211,4 +211,69 @@ router.get('/download', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/xml3176-portal/xem-by-maql
+ * Lấy/Tải XML 3176 trực tiếp từ màn hình Thanh toán ra viện (theo maQL, ngayVao, ngayRa, loai)
+ */
+router.get('/xem-by-maql', async (req, res) => {
+  try {
+    const token = extractToken(req);
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Thiếu token đăng nhập.' });
+    }
+
+    const baseUrl = sanitizeBaseUrl(req.query.baseUrl);
+    const maQL = (req.query.maQL || '').trim();
+    const ngayVao = (req.query.ngayVao || '').trim();
+    const ngayRa = (req.query.ngayRa || ngayVao).trim();
+    const loai = req.query.loai || '3';
+    const loaiApi = req.query.loaiApi === 'xml4210' ? 'xml4210' : 'xml3176';
+
+    if (!maQL || !ngayVao) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập đầy đủ maQL và ngayVao.' });
+    }
+
+    const qs = buildQueryString({
+      ngayVao,
+      ngayRa,
+      maQL,
+      MaVaoVien: maQL,
+      loai
+    });
+
+    const response = await axios.get(`${baseUrl}/api/${loaiApi}/xemxml130?${qs}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      responseType: 'arraybuffer',
+      timeout: 60000
+    });
+
+    let buffer = Buffer.from(response.data);
+    if (req.query.fixChuky === '1') {
+      const fixedText = normalizeXmlChukyDonVi(buffer.toString('utf8'));
+      buffer = Buffer.from(fixedText, 'utf8');
+    }
+
+    const stamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
+    const suffix = req.query.fixChuky === '1' ? '_fixed' : '';
+    const filename = `${loaiApi}_${maQL}_${stamp}${suffix}.xml`;
+
+    if (req.query.preview === '1') {
+      return res.json({ success: true, filename, xml: buffer.toString('utf8') });
+    }
+
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  } catch (error) {
+    const status = error.response?.status || 500;
+    let msg = error.message;
+    if (error.response?.data) {
+      try {
+        msg = Buffer.isBuffer(error.response.data) ? error.response.data.toString('utf8') : JSON.stringify(error.response.data);
+      } catch (_) {}
+    }
+    res.status(status).json({ success: false, message: msg });
+  }
+});
+
 module.exports = router;

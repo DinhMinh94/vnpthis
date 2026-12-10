@@ -46,11 +46,24 @@ namespace ChuyenSignatureXML
             @"<\/GIAMDINHHS>",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        private static readonly Regex DanhSachHoSoRegex = new Regex(
+            @"(<DANHSACHHOSO\b[^>]*>)([\s\S]*?)(<\/DANHSACHHOSO>)",
+            RegexOptions.Compiled);
+
+        private static readonly Regex HoSoItemRegex = new Regex(
+            @"<HOSO\b[^>]*>[\s\S]*?<\/HOSO>",
+            RegexOptions.Compiled);
+
+        private static readonly Regex SoLuongHoSoRegex = new Regex(
+            @"<SOLUONGHOSO>\s*\d+\s*<\/SOLUONGHOSO>",
+            RegexOptions.Compiled);
+
         private readonly string[] _initialPaths;
         private readonly List<string> _pendingFiles = new List<string>();
         private readonly CheckBox _chkInPlace;
         private readonly CheckBox _chkOpenFolder;
         private readonly Button _btnConvert;
+        private readonly Button _btnSplit;
         private readonly TextBox _txtLog;
         private readonly Label _lblStatus;
 
@@ -95,8 +108,8 @@ namespace ChuyenSignatureXML
             _btnConvert = new Button
             {
                 Text = "Chuyển đổi",
-                Location = new Point(308, 46),
-                Size = new Size(145, 36),
+                Location = new Point(304, 46),
+                Size = new Size(140, 36),
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -106,6 +119,21 @@ namespace ChuyenSignatureXML
             _btnConvert.FlatAppearance.BorderSize = 0;
             _btnConvert.Click += OnConvertClick;
             Controls.Add(_btnConvert);
+
+            _btnSplit = new Button
+            {
+                Text = "Tách từng HOSO",
+                Location = new Point(452, 46),
+                Size = new Size(136, 36),
+                BackColor = Color.FromArgb(22, 163, 74),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Enabled = false
+            };
+            _btnSplit.FlatAppearance.BorderSize = 0;
+            _btnSplit.Click += OnSplitClick;
+            Controls.Add(_btnSplit);
 
             var btnClear = new Button
             {
@@ -233,11 +261,23 @@ namespace ChuyenSignatureXML
             RunConversion();
         }
 
+        private void OnSplitClick(object sender, EventArgs e)
+        {
+            if (_pendingFiles.Count == 0)
+            {
+                MessageBox.Show(this, "Vui lòng chọn hoặc kéo thả ít nhất 1 file XML trước.", "Thông báo",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            RunSplit();
+        }
+
         private void OnClearClick(object sender, EventArgs e)
         {
             _pendingFiles.Clear();
             _btnConvert.Enabled = false;
             _btnConvert.Text = "Chuyển đổi";
+            _btnSplit.Enabled = false;
             _txtLog.Clear();
             _lblStatus.Text = "Đã xóa danh sách. Sẵn sàng chọn file mới.";
         }
@@ -272,7 +312,8 @@ namespace ChuyenSignatureXML
             _btnConvert.Text = _pendingFiles.Count > 0
                 ? string.Format("Chuyển đổi ({0} file)", _pendingFiles.Count)
                 : "Chuyển đổi";
-            _lblStatus.Text = string.Format("Đã thêm {0} file (Tổng chờ chuyển đổi: {1} file). Bấm 'Chuyển đổi' để thực hiện.",
+            _btnSplit.Enabled = _pendingFiles.Count > 0;
+            _lblStatus.Text = string.Format("Đã thêm {0} file (Tổng chờ xử lý: {1} file). Chọn 'Chuyển đổi' hoặc 'Tách từng HOSO'.",
                 added, _pendingFiles.Count);
         }
 
@@ -334,11 +375,114 @@ namespace ChuyenSignatureXML
             _pendingFiles.Clear();
             _btnConvert.Enabled = false;
             _btnConvert.Text = "Chuyển đổi";
+            _btnSplit.Enabled = false;
 
             if (okCount > 0 && _chkOpenFolder.Checked)
             {
                 OpenOutputLocations(outputFiles, outputDirs);
             }
+        }
+
+        private void RunSplit()
+        {
+            int totalInput = _pendingFiles.Count;
+            int totalCreated = 0;
+            int errCount = 0;
+            var outputDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 0; i < totalInput; i++)
+            {
+                string filePath = _pendingFiles[i];
+                string fileName = Path.GetFileName(filePath);
+                _lblStatus.Text = string.Format("Đang tách {0}/{1}: {2}", i + 1, totalInput, fileName);
+                Application.DoEvents();
+
+                try
+                {
+                    Encoding encoding;
+                    string raw = ReadXmlPreserveBom(filePath, out encoding);
+                    ProcessResult normalized = MoveSignatureToChukydonviForSplit(raw);
+                    List<string> splitContents = SplitXmlByHoso(normalized.Content);
+
+                    if (splitContents.Count == 0)
+                    {
+                        errCount++;
+                        AppendLog("[LỖI] " + fileName + " : Không tìm thấy thẻ <HOSO> hợp lệ trong <DANHSACHHOSO>.");
+                        continue;
+                    }
+
+                    string baseDir = Path.GetDirectoryName(filePath) ?? string.Empty;
+                    string baseName = Path.GetFileNameWithoutExtension(filePath);
+                    string ext = Path.GetExtension(filePath);
+                    if (string.IsNullOrEmpty(ext)) ext = ".xml";
+
+                    string outDir = Path.Combine(baseDir, baseName + "_tach");
+                    Directory.CreateDirectory(outDir);
+                    outputDirs.Add(outDir);
+
+                    int padWidth = Math.Max(2, splitContents.Count.ToString().Length);
+                    for (int idx = 0; idx < splitContents.Count; idx++)
+                    {
+                        string partName = baseName + "_" + (idx + 1).ToString().PadLeft(padWidth, '0') + ext;
+                        string partPath = Path.Combine(outDir, partName);
+                        File.WriteAllText(partPath, splitContents[idx], encoding);
+                        totalCreated++;
+                    }
+
+                    AppendLog(string.Format("[TÁCH OK] {0} -> {1} file tại {2}", fileName, splitContents.Count, outDir));
+                }
+                catch (Exception ex)
+                {
+                    errCount++;
+                    AppendLog("[LỖI] " + fileName + " : " + ex.Message);
+                }
+            }
+
+            string summary = string.Format(
+                "Hoàn tất tách: tạo {0} file XML từ {1} file gốc ({2} lỗi).",
+                totalCreated, totalInput, errCount);
+            AppendLog("--- " + summary + " ---");
+            _lblStatus.Text = summary;
+
+            _pendingFiles.Clear();
+            _btnConvert.Enabled = false;
+            _btnConvert.Text = "Chuyển đổi";
+            _btnSplit.Enabled = false;
+
+            if (totalCreated > 0 && _chkOpenFolder.Checked)
+            {
+                OpenOutputLocations(new List<string>(), outputDirs);
+            }
+        }
+
+        private static ProcessResult MoveSignatureToChukydonviForSplit(string raw)
+        {
+            ProcessResult res = MoveSignatureToChukyDonVi(raw);
+            return res.Changed ? res : new ProcessResult { Changed = false, Content = raw };
+        }
+
+        private static List<string> SplitXmlByHoso(string xmlContent)
+        {
+            var results = new List<string>();
+            if (string.IsNullOrWhiteSpace(xmlContent)) return results;
+
+            Match dsMatch = DanhSachHoSoRegex.Match(xmlContent);
+            if (!dsMatch.Success) return results;
+
+            string inner = dsMatch.Groups[2].Value;
+            MatchCollection hosoMatches = HoSoItemRegex.Matches(inner);
+            if (hosoMatches.Count == 0) return results;
+
+            string prefix = xmlContent.Substring(0, dsMatch.Groups[2].Index);
+            prefix = SoLuongHoSoRegex.Replace(prefix, "<SOLUONGHOSO>1</SOLUONGHOSO>", 1);
+            string suffix = xmlContent.Substring(dsMatch.Groups[3].Index);
+
+            foreach (Match m in hosoMatches)
+            {
+                results.Add(prefix + m.Value + suffix);
+            }
+
+            return results;
         }
 
         private static void OpenOutputLocations(List<string> outputFiles, HashSet<string> outputDirs)

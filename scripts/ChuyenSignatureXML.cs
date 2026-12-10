@@ -237,6 +237,7 @@ namespace ChuyenSignatureXML
         {
             _pendingFiles.Clear();
             _btnConvert.Enabled = false;
+            _btnConvert.Text = "Chuyển đổi";
             _txtLog.Clear();
             _lblStatus.Text = "Đã xóa danh sách. Sẵn sàng chọn file mới.";
         }
@@ -268,6 +269,9 @@ namespace ChuyenSignatureXML
             }
 
             _btnConvert.Enabled = _pendingFiles.Count > 0;
+            _btnConvert.Text = _pendingFiles.Count > 0
+                ? string.Format("Chuyển đổi ({0} file)", _pendingFiles.Count)
+                : "Chuyển đổi";
             _lblStatus.Text = string.Format("Đã thêm {0} file (Tổng chờ chuyển đổi: {1} file). Bấm 'Chuyển đổi' để thực hiện.",
                 added, _pendingFiles.Count);
         }
@@ -280,9 +284,13 @@ namespace ChuyenSignatureXML
             var outputFiles = new List<string>();
             var outputDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (string filePath in _pendingFiles)
+            int total = _pendingFiles.Count;
+            for (int i = 0; i < total; i++)
             {
+                string filePath = _pendingFiles[i];
                 string fileName = Path.GetFileName(filePath);
+                _lblStatus.Text = string.Format("Đang xử lý {0}/{1}: {2}", i + 1, total, fileName);
+                Application.DoEvents();
                 try
                 {
                     Encoding encoding;
@@ -325,6 +333,7 @@ namespace ChuyenSignatureXML
 
             _pendingFiles.Clear();
             _btnConvert.Enabled = false;
+            _btnConvert.Text = "Chuyển đổi";
 
             if (okCount > 0 && _chkOpenFolder.Checked)
             {
@@ -362,7 +371,7 @@ namespace ChuyenSignatureXML
                 if (string.IsNullOrWhiteSpace(p)) continue;
                 if (Directory.Exists(p))
                 {
-                    result.AddRange(Directory.GetFiles(p, "*.xml", SearchOption.TopDirectoryOnly));
+                    result.AddRange(Directory.GetFiles(p, "*.xml", SearchOption.AllDirectories));
                 }
                 else if (File.Exists(p) && string.Equals(Path.GetExtension(p), ".xml", StringComparison.OrdinalIgnoreCase))
                 {

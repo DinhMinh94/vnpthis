@@ -58,6 +58,10 @@ namespace ChuyenSignatureXML
             @"<SOLUONGHOSO>\s*\d+\s*<\/SOLUONGHOSO>",
             RegexOptions.Compiled);
 
+        private static readonly Regex NilHoSoRegex = new Regex(
+            @"<HOSO\b[^>]*\/>\s*",
+            RegexOptions.Compiled);
+
         private readonly string[] _initialPaths;
         private readonly List<string> _pendingFiles = new List<string>();
         private readonly CheckBox _chkInPlace;
@@ -470,8 +474,8 @@ namespace ChuyenSignatureXML
             Match dsMatch = DanhSachHoSoRegex.Match(xmlContent);
             if (!dsMatch.Success) return results;
 
-            string inner = dsMatch.Groups[2].Value;
-            MatchCollection hosoMatches = HoSoItemRegex.Matches(inner);
+            string cleanInner = NilHoSoRegex.Replace(dsMatch.Groups[2].Value, string.Empty);
+            MatchCollection hosoMatches = HoSoItemRegex.Matches(cleanInner);
             if (hosoMatches.Count == 0) return results;
 
             string prefix = xmlContent.Substring(0, dsMatch.Groups[2].Index);
@@ -567,19 +571,24 @@ namespace ChuyenSignatureXML
                 };
             }
 
-            Match pairedMatch = ChukyPairedRegex.Match(xmlContent);
+            string cleanedXml = NilHoSoRegex.Replace(xmlContent, string.Empty);
+            bool removedNil = cleanedXml != xmlContent;
+
+            Match pairedMatch = ChukyPairedRegex.Match(cleanedXml);
             if (pairedMatch.Success && SignatureRegex.IsMatch(pairedMatch.Groups[2].Value))
             {
                 string existingSig = SignatureRegex.Match(pairedMatch.Groups[2].Value).Value;
                 string normalizedExisting = NormalizeSignatureStructure(existingSig);
-                if (normalizedExisting != existingSig)
+                if (normalizedExisting != existingSig || removedNil)
                 {
-                    string updatedExisting = xmlContent.Replace(existingSig, normalizedExisting);
+                    string updatedExisting = cleanedXml.Replace(existingSig, normalizedExisting);
                     return new ProcessResult
                     {
                         Changed = true,
                         Status = "ok",
-                        Message = "Đã chuẩn hóa cấu trúc <Signature> trong <CHUKYDONVI>.",
+                        Message = removedNil
+                            ? "Đã loại bỏ thẻ <HOSO nil> và chuẩn hóa cấu trúc <Signature>."
+                            : "Đã chuẩn hóa cấu trúc <Signature> trong <CHUKYDONVI>.",
                         Content = updatedExisting
                     };
                 }
@@ -589,24 +598,34 @@ namespace ChuyenSignatureXML
                     Changed = false,
                     Status = "skip",
                     Message = "Thẻ <Signature> đã nằm sẵn trong <CHUKYDONVI> và đúng cấu trúc.",
-                    Content = xmlContent
+                    Content = cleanedXml
                 };
             }
 
-            Match sigMatch = SignatureRegex.Match(xmlContent);
+            Match sigMatch = SignatureRegex.Match(cleanedXml);
             if (!sigMatch.Success)
             {
+                if (removedNil)
+                {
+                    return new ProcessResult
+                    {
+                        Changed = true,
+                        Status = "ok",
+                        Message = "Đã loại bỏ thẻ <HOSO nil>.",
+                        Content = cleanedXml
+                    };
+                }
                 return new ProcessResult
                 {
                     Changed = false,
                     Status = "skip",
                     Message = "Không tìm thấy thẻ <Signature> trong file XML.",
-                    Content = xmlContent
+                    Content = cleanedXml
                 };
             }
 
             string signatureXml = NormalizeSignatureStructure(sigMatch.Value);
-            string updated = xmlContent.Remove(sigMatch.Index, sigMatch.Length);
+            string updated = cleanedXml.Remove(sigMatch.Index, sigMatch.Length);
 
             if (ChukySelfClosingRegex.IsMatch(updated))
             {

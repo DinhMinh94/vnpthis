@@ -457,7 +457,6 @@
               📄 Chọn nhiều file XML
             </button>
             <button
-              v-if="supportsDirPicker"
               type="button"
               @click="convertDirectoryInPlace"
               :disabled="convertSaving"
@@ -1150,8 +1149,28 @@
         async function pickMultipleXmlFiles() {
           convertError.value = '';
           convertSuccess.value = '';
-          if (xmlConvertInput.value) {
-            xmlConvertInput.value.click();
+          try {
+            const res = await axios.post('/api/xml3176-portal/local-pick-files');
+            if (res.data.cancelled) return;
+            const files = res.data.files || [];
+            for (const f of files) {
+              const existingIdx = convertResults.value.findIndex((x) => x.filePath === f.path);
+              const item = {
+                outputName: f.name,
+                filePath: f.path,
+                content: '',
+                changed: false,
+                status: 'pending',
+                message: `Chờ sửa trực tiếp: ${f.path}`
+              };
+              if (existingIdx >= 0) {
+                convertResults.value[existingIdx] = item;
+              } else {
+                convertResults.value.push(item);
+              }
+            }
+          } catch (err) {
+            convertError.value = err.response?.data?.message || err.message || 'Lỗi chọn file XML.';
           }
         }
 
@@ -1185,13 +1204,29 @@
           convertSuccess.value = '';
         }
 
-        function previewConvertedXml(item) {
-          previewModal.value = {
-            open: true,
-            filename: item.outputName,
-            xml: item.content,
-            copied: false
-          };
+        async function previewConvertedXml(item) {
+          if (item.content) {
+            previewModal.value = {
+              open: true,
+              filename: item.outputName,
+              xml: item.content,
+              copied: false
+            };
+            return;
+          }
+          if (item.filePath) {
+            try {
+              const res = await axios.post('/api/xml3176-portal/local-read-xml', { filePath: item.filePath });
+              previewModal.value = {
+                open: true,
+                filename: item.outputName,
+                xml: res.data.xml || '',
+                copied: false
+              };
+            } catch (err) {
+              convertError.value = err.response?.data?.message || err.message || 'Không đọc được file XML.';
+            }
+          }
         }
 
         function downloadConvertedItem(item) {
@@ -1200,43 +1235,26 @@
         }
 
         async function convertDirectoryInPlace() {
-          if (!supportsDirPicker) {
-            convertError.value = 'Trình duyệt không hỗ trợ chọn thư mục trực tiếp (vui lòng dùng Chrome hoặc Edge).';
-            return;
-          }
           convertError.value = '';
           convertSuccess.value = '';
-
-          let dirHandle;
           try {
-            dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-          } catch (err) {
-            if (err && err.name === 'AbortError') return;
-            convertError.value = 'Không thể mở hộp thoại chọn thư mục: ' + (err.message || err);
-            return;
-          }
-
-          convertSaving.value = true;
-          try {
-            ttSaveDirHandle.value = dirHandle;
-            ttSaveDirName.value = dirHandle.name;
-            const entries = [];
-            for await (const entry of dirHandle.values()) {
-              if (entry.kind !== 'file' || !entry.name.toLowerCase().endsWith('.xml')) continue;
-              const file = await entry.getFile();
-              const text = await file.text();
-              entries.push({ name: entry.name, handle: entry, content: text });
-            }
-            if (entries.length === 0) {
-              convertError.value = `Không tìm thấy file .xml nào trong thư mục "${dirHandle.name}".`;
+            const res = await axios.post('/api/xml3176-portal/local-pick-folder');
+            if (res.data.cancelled) return;
+            const files = res.data.files || [];
+            if (files.length === 0) {
+              convertError.value = `Không tìm thấy file .xml nào trong thư mục "${res.data.folderPath}".`;
               return;
             }
-            convertResults.value = [];
-            await addConvertEntries(entries);
+            convertResults.value = files.map((f) => ({
+              outputName: f.name,
+              filePath: f.path,
+              content: '',
+              changed: false,
+              status: 'pending',
+              message: `Chờ sửa trực tiếp: ${f.path}`
+            }));
           } catch (err) {
-            convertError.value = 'Lỗi khi đọc thư mục: ' + (err.message || err);
-          } finally {
-            convertSaving.value = false;
+            convertError.value = err.response?.data?.message || err.message || 'Lỗi chọn thư mục.';
           }
         }
 
@@ -1244,78 +1262,39 @@
           if (!convertResults.value.length) return;
           convertError.value = '';
           convertSuccess.value = '';
-
-          // Nếu có file chưa có handle thư mục (từ chọn nhiều file / kéo thả), dùng 1 thư mục lưu chung để không hỏi từng file
-          let batchDirHandle = null;
-          const hasNonHandleFiles = convertResults.value.some((f) => !f.handle);
-          if (hasNonHandleFiles && supportsDirPicker) {
-            batchDirHandle = ttSaveDirHandle.value;
-            if (!batchDirHandle) {
-              batchDirHandle = await pickSaveDirectory();
-            } else if (batchDirHandle.queryPermission) {
-              let perm = await batchDirHandle.queryPermission({ mode: 'readwrite' });
-              if (perm !== 'granted' && batchDirHandle.requestPermission) {
-                perm = await batchDirHandle.requestPermission({ mode: 'readwrite' });
-              }
-              if (perm !== 'granted') {
-                batchDirHandle = await pickSaveDirectory();
-              }
-            }
-          }
-
           convertSaving.value = true;
 
-          let fixedCount = 0;
-          let skippedCount = 0;
-          let errorCount = 0;
-
           try {
-            for (const item of convertResults.value) {
-              try {
-                const res = moveSignatureToChukydonvi(item.content);
-                if (res.changed) {
-                  const blob = new Blob([res.content], { type: 'application/xml;charset=utf-8' });
-                  if (item.handle) {
-                    const writable = await item.handle.createWritable();
-                    await writable.write(blob);
-                    await writable.close();
-                    item.message = `${res.message} (Đã sửa trực tiếp file gốc)`;
-                  } else if (batchDirHandle) {
-                    const fileHandle = await batchDirHandle.getFileHandle(item.outputName, { create: true });
-                    const writable = await fileHandle.createWritable();
-                    await writable.write(blob);
-                    await writable.close();
-                    item.message = `${res.message} (Đã ghi đè trong "${batchDirHandle.name}")`;
-                  } else {
-                    throw new Error('Bạn đã hủy chọn thư mục chứa file để ghi đè.');
-                  }
-                  item.content = res.content;
-                  item.changed = true;
-                  item.status = 'done';
-                  fixedCount++;
-                } else {
-                  item.changed = false;
-                  item.status = res.status === 'error' ? 'error' : 'skip';
-                  item.message = res.message;
-                  if (item.status === 'error') errorCount++;
-                  else skippedCount++;
-                }
-              } catch (fileErr) {
-                item.status = 'error';
-                item.message = `Lỗi: ${fileErr.message || fileErr}`;
-                errorCount++;
+            const localPaths = convertResults.value.filter((f) => f.filePath).map((f) => f.filePath);
+            if (localPaths.length === convertResults.value.length) {
+              const res = await axios.post('/api/xml3176-portal/local-fix-files', { filePaths: localPaths });
+              const data = res.data || {};
+              const results = data.results || [];
+              convertResults.value = results.map((r) => ({
+                outputName: r.name,
+                filePath: r.path,
+                content: '',
+                changed: Boolean(r.changed),
+                status: r.status,
+                message: r.message
+              }));
+              const fixedCount = data.fixedCount || 0;
+              const skippedCount = data.skippedCount || 0;
+              const errorCount = data.errorCount || 0;
+              if (fixedCount > 0) {
+                convertSuccess.value = `Đã sửa thành công ${fixedCount}/${results.length} file XML!` +
+                  (skippedCount ? ` (Bỏ qua ${skippedCount} file)` : '') +
+                  (errorCount ? ` (Lỗi ${errorCount} file)` : '');
+              } else {
+                convertSuccess.value = `Đã kiểm tra ${results.length} file: không có file nào cần sửa thêm` +
+                  (skippedCount ? ` (${skippedCount} file đã đúng chuẩn hoặc không có <Signature>)` : '') +
+                  (errorCount ? ` (${errorCount} file lỗi)` : '') + '.';
               }
+              return;
             }
-
-            if (fixedCount > 0) {
-              convertSuccess.value = `Đã sửa thành công ${fixedCount}/${convertResults.value.length} file XML!` +
-                (skippedCount ? ` (Bỏ qua ${skippedCount} file)` : '') +
-                (errorCount ? ` (Lỗi ${errorCount} file)` : '');
-            } else {
-              convertSuccess.value = `Đã kiểm tra ${convertResults.value.length} file: không có file nào cần sửa thêm` +
-                (skippedCount ? ` (${skippedCount} file đã đúng chuẩn hoặc không có <Signature>)` : '') +
-                (errorCount ? ` (${errorCount} file lỗi)` : '') + '.';
-            }
+            convertError.value = 'Vui lòng dùng nút "Chọn nhiều file XML" hoặc "Chọn thư mục" để sửa trực tiếp.';
+          } catch (err) {
+            convertError.value = err.response?.data?.message || err.message || 'Lỗi khi sửa file XML.';
           } finally {
             convertSaving.value = false;
           }

@@ -1,5 +1,8 @@
 const express = require('express');
 const axios = require('axios');
+const fs = require('fs');
+const path = require('path');
+const { execFile } = require('child_process');
 
 const router = express.Router();
 
@@ -39,13 +42,16 @@ function extractToken(req) {
   return '';
 }
 
-function normalizeXmlChukyDonVi(xmlContent) {
-  if (!xmlContent || typeof xmlContent !== 'string') return xmlContent;
+function inspectAndNormalizeXml(xmlContent) {
+  if (!xmlContent || typeof xmlContent !== 'string') {
+    return { changed: false, status: 'error', message: 'Nội dung XML rỗng.', content: xmlContent || '' };
+  }
   const sigRegex = /<((?:[a-zA-Z0-9_-]+:)?)Signature\b[^>]*>[\s\S]*?<\/\1Signature>/;
   const chukySelfClosingRegex = /<CHUKYDONVI\b([^>]*)\/>/;
   const chukyPairedRegex = /<CHUKYDONVI\b([^>]*)>([\s\S]*?)<\/CHUKYDONVI>/;
 
-  let cleaned = xmlContent.replace(/<HOSO\b[^>]*\/>\s*/g, '');
+  const cleaned = xmlContent.replace(/<HOSO\b[^>]*\/>\s*/g, '');
+  const removedNil = cleaned !== xmlContent;
 
   const normalizeSig = (sig) =>
     sig
@@ -57,11 +63,41 @@ function normalizeXmlChukyDonVi(xmlContent) {
   if (pairedMatch && sigRegex.test(pairedMatch[2])) {
     const existingSig = pairedMatch[2].match(sigRegex)[0];
     const normalizedSig = normalizeSig(existingSig);
-    return normalizedSig !== existingSig ? cleaned.replace(existingSig, normalizedSig) : cleaned;
+    if (normalizedSig !== existingSig || removedNil) {
+      return {
+        changed: true,
+        status: 'done',
+        message: removedNil
+          ? 'Đã loại bỏ <HOSO nil/> và chuẩn hóa cấu trúc <Signature>.'
+          : 'Đã chuẩn hóa cấu trúc <Signature> trong <CHUKYDONVI>.',
+        content: cleaned.replace(existingSig, normalizedSig)
+      };
+    }
+    return {
+      changed: false,
+      status: 'skip',
+      message: 'Thẻ <Signature> đã nằm sẵn bên trong <CHUKYDONVI> và đúng cấu trúc.',
+      content: cleaned
+    };
   }
 
   const sigMatch = cleaned.match(sigRegex);
-  if (!sigMatch) return cleaned;
+  if (!sigMatch) {
+    if (removedNil) {
+      return {
+        changed: true,
+        status: 'done',
+        message: 'Đã loại bỏ thẻ <HOSO nil/>.',
+        content: cleaned
+      };
+    }
+    return {
+      changed: false,
+      status: 'skip',
+      message: 'Không tìm thấy thẻ <Signature> trong file XML.',
+      content: cleaned
+    };
+  }
 
   const signatureXml = normalizeSig(sigMatch[0]);
   let updated = cleaned.slice(0, sigMatch.index) + cleaned.slice(sigMatch.index + sigMatch[0].length);
@@ -72,9 +108,25 @@ function normalizeXmlChukyDonVi(xmlContent) {
     updated = updated.replace(chukyPairedRegex, (_, attrs, inner) => `<CHUKYDONVI${attrs || ''}>${inner.trim()}${signatureXml}</CHUKYDONVI>`);
   } else if (/<\/GIAMDINHHS>/i.test(updated)) {
     updated = updated.replace(/<\/GIAMDINHHS>/i, (tag) => `<CHUKYDONVI>${signatureXml}</CHUKYDONVI>${tag}`);
+  } else {
+    return {
+      changed: false,
+      status: 'error',
+      message: 'Không tìm thấy thẻ <CHUKYDONVI> hoặc </GIAMDINHHS> để chèn chữ ký.',
+      content: cleaned
+    };
   }
 
-  return updated;
+  return {
+    changed: true,
+    status: 'done',
+    message: 'Đã chuyển thẻ <Signature> vào trong <CHUKYDONVI> thành công.',
+    content: updated
+  };
+}
+
+function normalizeXmlChukyDonVi(xmlContent) {
+  return inspectAndNormalizeXml(xmlContent).content;
 }
 
 /**
@@ -305,6 +357,179 @@ router.get('/thanh-toan-list', async (req, res) => {
     const status = error.response?.status || 500;
     const msg = error.response?.data?.message || error.response?.data || error.message;
     res.status(status).json({ success: false, message: typeof msg === 'string' ? msg : JSON.stringify(msg) });
+  }
+});
+
+function runPowerShellDialog(script) {
+  return new Promise((resolve, reject) => {
+    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-STA', '-EncodedCommand', encoded],
+      { windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        if (err) {
+          return reject(new Error(stderr || err.message));
+        }
+        resolve((stdout || '').trim());
+      }
+    );
+  });
+}
+
+function listXmlFilesInFolder(folderPath) {
+  const entries = fs.readdirSync(folderPath, { withFileTypes: true });
+  return entries
+    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.xml'))
+    .map((e) => ({ name: e.name, path: path.join(folderPath, e.name) }));
+}
+
+/**
+ * POST /api/xml3176-portal/local-pick-files
+ * Mở hộp thoại Windows chọn nhiều file XML (không qua quyền ghi trình duyệt)
+ */
+router.post('/local-pick-files', async (req, res) => {
+  try {
+    const ps = `
+      [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+      Add-Type -AssemblyName System.Windows.Forms
+      $owner = New-Object System.Windows.Forms.Form
+      $owner.TopMost = $true
+      $dlg = New-Object System.Windows.Forms.OpenFileDialog
+      $dlg.Title = "Chon nhieu file XML de sua CHUKYDONVI"
+      $dlg.Filter = "XML files (*.xml)|*.xml|All files (*.*)|*.*"
+      $dlg.Multiselect = $true
+      if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
+        $dlg.FileNames | ConvertTo-Json -Compress
+      }
+      $owner.Dispose()
+    `;
+    const out = await runPowerShellDialog(ps);
+    if (!out) {
+      return res.json({ success: true, cancelled: true, files: [] });
+    }
+    const parsed = JSON.parse(out);
+    const paths = Array.isArray(parsed) ? parsed : [parsed];
+    const files = paths.map((p) => ({ name: path.basename(p), path: p }));
+    res.json({ success: true, cancelled: false, files });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message || 'Lỗi mở hộp thoại chọn file.' });
+  }
+});
+
+/**
+ * POST /api/xml3176-portal/local-pick-folder
+ * Mở hộp thoại Windows chọn thư mục chứa file XML
+ */
+router.post('/local-pick-folder', async (req, res) => {
+  try {
+    const ps = `
+      [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+      Add-Type -AssemblyName System.Windows.Forms
+      $owner = New-Object System.Windows.Forms.Form
+      $owner.TopMost = $true
+      $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+      $dlg.Description = "Chon thu muc chua cac file XML"
+      if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
+        Write-Output $dlg.SelectedPath
+      }
+      $owner.Dispose()
+    `;
+    const folderPath = await runPowerShellDialog(ps);
+    if (!folderPath) {
+      return res.json({ success: true, cancelled: true, folderPath: '', files: [] });
+    }
+    const files = listXmlFilesInFolder(folderPath);
+    res.json({ success: true, cancelled: false, folderPath, files });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message || 'Lỗi mở hộp thoại chọn thư mục.' });
+  }
+});
+
+/**
+ * POST /api/xml3176-portal/local-scan-folder
+ * Quét danh sách file XML theo đường dẫn thư mục
+ */
+router.post('/local-scan-folder', (req, res) => {
+  try {
+    const folderPath = (req.body?.folderPath || '').trim();
+    if (!folderPath || !fs.existsSync(folderPath)) {
+      return res.status(400).json({ success: false, message: 'Đường dẫn thư mục không tồn tại.' });
+    }
+    const files = listXmlFilesInFolder(folderPath);
+    res.json({ success: true, folderPath, files });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message || 'Lỗi đọc thư mục.' });
+  }
+});
+
+/**
+ * POST /api/xml3176-portal/local-fix-files
+ * Sửa trực tiếp các file XML trên ổ đĩa (không hỏi lại trình duyệt)
+ */
+router.post('/local-fix-files', (req, res) => {
+  try {
+    const filePaths = Array.isArray(req.body?.filePaths) ? req.body.filePaths : [];
+    if (!filePaths.length) {
+      return res.status(400).json({ success: false, message: 'Chưa có file nào để sửa.' });
+    }
+
+    let fixedCount = 0;
+    let skippedCount = 0;
+    let errorCount = 0;
+    const results = [];
+
+    for (const filePath of filePaths) {
+      const name = path.basename(filePath);
+      try {
+        if (!fs.existsSync(filePath)) {
+          errorCount++;
+          results.push({ path: filePath, name, changed: false, status: 'error', message: 'File không tồn tại.' });
+          continue;
+        }
+        const raw = fs.readFileSync(filePath, 'utf8');
+        const check = inspectAndNormalizeXml(raw);
+        if (check.changed) {
+          fs.writeFileSync(filePath, check.content, 'utf8');
+          fixedCount++;
+          results.push({
+            path: filePath,
+            name,
+            changed: true,
+            status: 'done',
+            message: `${check.message} (Đã sửa trực tiếp file gốc)`
+          });
+        } else {
+          if (check.status === 'error') errorCount++;
+          else skippedCount++;
+          results.push({ path: filePath, name, changed: false, status: check.status, message: check.message });
+        }
+      } catch (fileErr) {
+        errorCount++;
+        results.push({ path: filePath, name, changed: false, status: 'error', message: fileErr.message || 'Lỗi ghi file.' });
+      }
+    }
+
+    res.json({ success: true, fixedCount, skippedCount, errorCount, results });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message || 'Lỗi sửa file XML.' });
+  }
+});
+
+/**
+ * POST /api/xml3176-portal/local-read-xml
+ * Đọc nội dung XML của 1 file local để xem trước
+ */
+router.post('/local-read-xml', (req, res) => {
+  try {
+    const filePath = (req.body?.filePath || '').trim();
+    if (!filePath || !fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy file XML.' });
+    }
+    const xml = fs.readFileSync(filePath, 'utf8');
+    res.json({ success: true, xml });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message || 'Không đọc được file XML.' });
   }
 });
 

@@ -496,6 +496,26 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button
+              v-if="supportsDirPicker"
+              type="button"
+              @click="pickSaveDirectory"
+              :disabled="convertSaving"
+              class="px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-50"
+              title="Chọn thư mục lưu để không phải xác nhận từng file"
+            >
+              📁 {{ ttSaveDirName ? `Thư mục: ${ttSaveDirName}` : 'Chọn thư mục lưu...' }}
+            </button>
+            <button
+              v-if="supportsDirPicker && ttSaveDirName"
+              type="button"
+              @click="clearSaveDirectory"
+              :disabled="convertSaving"
+              class="px-2 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-500 hover:text-red-600 hover:bg-red-50 disabled:opacity-50"
+              title="Bỏ chọn thư mục"
+            >
+              ✕
+            </button>
+            <button
               type="button"
               @click="clearConvertFiles"
               :disabled="convertResults.length === 0 || convertSaving"
@@ -1150,24 +1170,6 @@
         async function pickMultipleXmlFiles() {
           convertError.value = '';
           convertSuccess.value = '';
-          if (supportsFilePicker) {
-            try {
-              const handles = await window.showOpenFilePicker({
-                multiple: true,
-                types: [{ description: 'XML Files', accept: { 'application/xml': ['.xml'], 'text/xml': ['.xml'] } }]
-              });
-              const entries = [];
-              for (const handle of handles) {
-                const file = await handle.getFile();
-                const text = await file.text();
-                entries.push({ name: file.name, handle, content: text });
-              }
-              await addConvertEntries(entries);
-              return;
-            } catch (err) {
-              if (err && err.name === 'AbortError') return;
-            }
-          }
           if (xmlConvertInput.value) {
             xmlConvertInput.value.click();
           }
@@ -1236,6 +1238,8 @@
 
           convertSaving.value = true;
           try {
+            ttSaveDirHandle.value = dirHandle;
+            ttSaveDirName.value = dirHandle.name;
             const entries = [];
             for await (const entry of dirHandle.values()) {
               if (entry.kind !== 'file' || !entry.name.toLowerCase().endsWith('.xml')) continue;
@@ -1260,6 +1264,25 @@
           if (!convertResults.value.length) return;
           convertError.value = '';
           convertSuccess.value = '';
+
+          // Nếu có file chưa có handle thư mục (từ chọn nhiều file / kéo thả), dùng 1 thư mục lưu chung để không hỏi từng file
+          let batchDirHandle = null;
+          const hasNonHandleFiles = convertResults.value.some((f) => !f.handle);
+          if (hasNonHandleFiles && supportsDirPicker) {
+            batchDirHandle = ttSaveDirHandle.value;
+            if (!batchDirHandle) {
+              batchDirHandle = await pickSaveDirectory();
+            } else if (batchDirHandle.queryPermission) {
+              let perm = await batchDirHandle.queryPermission({ mode: 'readwrite' });
+              if (perm !== 'granted' && batchDirHandle.requestPermission) {
+                perm = await batchDirHandle.requestPermission({ mode: 'readwrite' });
+              }
+              if (perm !== 'granted') {
+                batchDirHandle = await pickSaveDirectory();
+              }
+            }
+          }
+
           convertSaving.value = true;
 
           let fixedCount = 0;
@@ -1271,22 +1294,19 @@
               try {
                 const res = moveSignatureToChukydonvi(item.content);
                 if (res.changed) {
+                  const blob = new Blob([res.content], { type: 'application/xml;charset=utf-8' });
                   if (item.handle) {
-                    if (item.handle.queryPermission) {
-                      let perm = await item.handle.queryPermission({ mode: 'readwrite' });
-                      if (perm !== 'granted' && item.handle.requestPermission) {
-                        perm = await item.handle.requestPermission({ mode: 'readwrite' });
-                      }
-                      if (perm !== 'granted') {
-                        throw new Error('Không có quyền ghi file.');
-                      }
-                    }
                     const writable = await item.handle.createWritable();
-                    await writable.write(new Blob([res.content], { type: 'application/xml;charset=utf-8' }));
+                    await writable.write(blob);
                     await writable.close();
                     item.message = `${res.message} (Đã ghi đè trực tiếp)`;
+                  } else if (batchDirHandle) {
+                    const fileHandle = await batchDirHandle.getFileHandle(item.outputName, { create: true });
+                    const writable = await fileHandle.createWritable();
+                    await writable.write(blob);
+                    await writable.close();
+                    item.message = `${res.message} (Đã lưu vào "${batchDirHandle.name}")`;
                   } else {
-                    const blob = new Blob([res.content], { type: 'application/xml;charset=utf-8' });
                     triggerBlobDownload(blob, item.outputName);
                     await new Promise((r) => setTimeout(r, 150));
                     item.message = `${res.message} (Đã tải xuống)`;

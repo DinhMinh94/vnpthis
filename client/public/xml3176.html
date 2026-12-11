@@ -445,48 +445,19 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="font-semibold text-slate-800">Chuyển thẻ &lt;Signature&gt; vào &lt;CHUKYDONVI&gt; (XML BHXH)</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Chọn nhiều file XML hoặc chọn cả thư mục, sau đó bấm nút <b>Sửa</b> để ghi đè trực tiếp (không sinh file mới).</p>
+            <p class="text-xs text-slate-500 mt-0.5">Chọn nhiều file XML cần sửa, sau đó bấm nút <b>Sửa</b> để ghi đè trực tiếp vào file cũ và nhận thông báo khi xong.</p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              @click="pickMultipleXmlFiles"
-              :disabled="convertSaving"
-              class="px-3.5 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
-            >
-              📄 Chọn nhiều file XML
-            </button>
-            <button
-              type="button"
-              @click="convertDirectoryInPlace"
-              :disabled="convertSaving"
-              class="px-3.5 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
-            >
-              📂 Chọn thư mục
-            </button>
-          </div>
-        </div>
-
-        <!-- Local folder path quick bar -->
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input
-            v-model="localFolderPath"
-            @keyup.enter="scanLocalFolder"
-            type="text"
-            class="flex-1 px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg"
-            placeholder="Dán đường dẫn thư mục XML trên máy (VD: C:\Users\...\Desktop\3176)"
-          />
           <button
             type="button"
-            @click="scanLocalFolder"
-            :disabled="convertSaving || !localFolderPath.trim()"
-            class="px-4 py-2 text-sm font-semibold rounded-lg bg-slate-800 hover:bg-slate-900 text-white disabled:opacity-50 whitespace-nowrap"
+            @click="pickMultipleXmlFiles"
+            :disabled="convertSaving"
+            class="px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
           >
-            🔍 Nạp file trong thư mục
+            📄 Chọn nhiều file XML
           </button>
         </div>
 
-        <!-- Dropzone -->
+        <!-- Click box -->
         <div
           @click="pickMultipleXmlFiles"
           @dragover.prevent="convertDragOver = true"
@@ -495,8 +466,8 @@
           :class="convertDragOver ? 'border-blue-500 bg-blue-50' : 'border-slate-300 bg-slate-50 hover:bg-slate-100'"
           class="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition"
         >
-          <p class="text-sm font-semibold text-slate-700">Bấm để chọn nhiều file XML hoặc chọn cả thư mục</p>
-          <p class="text-xs text-slate-500 mt-1">Sau khi chọn, bấm nút <b>🔧 Sửa</b> để ghi đè trực tiếp vào file cũ (không tải về, không sinh file mới)</p>
+          <p class="text-sm font-semibold text-slate-700">Bấm vào đây hoặc kéo thả để chọn 1 hoặc nhiều file XML</p>
+          <p class="text-xs text-slate-500 mt-1">Hỗ trợ chọn nhiều file cùng lúc — sửa trực tiếp trên file cũ, không sinh file mới</p>
           <input
             ref="xmlConvertInput"
             type="file"
@@ -532,14 +503,18 @@
           </div>
         </div>
 
-        <p v-if="convertError" class="text-sm text-red-600">{{ convertError }}</p>
-        <p v-if="convertSuccess" class="text-sm text-emerald-700 font-medium">{{ convertSuccess }}</p>
+        <div v-if="convertError" class="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
+          {{ convertError }}
+        </div>
+        <div v-if="convertSuccess" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 font-semibold">
+          ✅ {{ convertSuccess }}
+        </div>
       </div>
 
       <!-- Results list -->
       <div v-if="convertResults.length > 0" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-5 py-3 border-b border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800">
-          Kết quả xử lý ({{ convertResults.length }} file)
+          Danh sách file ({{ convertResults.length }} file)
         </div>
         <div class="divide-y divide-slate-200">
           <div v-for="(item, idx) in convertResults" :key="idx" class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50">
@@ -554,20 +529,6 @@
                 </span>
               </div>
               <p class="text-xs text-slate-500 mt-0.5">{{ item.message }}</p>
-            </div>
-            <div v-if="item.changed" class="flex items-center gap-1.5">
-              <button
-                @click="previewConvertedXml(item)"
-                class="px-2.5 py-1 text-xs font-medium rounded bg-slate-100 hover:bg-slate-200 text-slate-700"
-              >
-                Xem XML
-              </button>
-              <button
-                @click="downloadConvertedItem(item)"
-                class="px-2.5 py-1 text-xs font-medium rounded bg-blue-600 hover:bg-blue-700 text-white"
-              >
-                Tải xuống
-              </button>
             </div>
           </div>
         </div>
@@ -1169,28 +1130,8 @@
         async function pickMultipleXmlFiles() {
           convertError.value = '';
           convertSuccess.value = '';
-          try {
-            const res = await axios.post('/api/xml3176-portal/local-pick-files');
-            if (res.data.cancelled) return;
-            const files = res.data.files || [];
-            for (const f of files) {
-              const existingIdx = convertResults.value.findIndex((x) => x.filePath === f.path);
-              const item = {
-                outputName: f.name,
-                filePath: f.path,
-                content: '',
-                changed: false,
-                status: 'pending',
-                message: `Chờ sửa trực tiếp: ${f.path}`
-              };
-              if (existingIdx >= 0) {
-                convertResults.value[existingIdx] = item;
-              } else {
-                convertResults.value.push(item);
-              }
-            }
-          } catch (err) {
-            convertError.value = err.response?.data?.message || err.message || 'Lỗi chọn file XML.';
+          if (xmlConvertInput.value) {
+            xmlConvertInput.value.click();
           }
         }
 
@@ -1315,39 +1256,62 @@
           if (!convertResults.value.length) return;
           convertError.value = '';
           convertSuccess.value = '';
+
+          let dirHandle = ttSaveDirHandle.value;
+          if (supportsDirPicker && !dirHandle) {
+            dirHandle = await pickSaveDirectory();
+            if (!dirHandle) return;
+          }
+
           convertSaving.value = true;
+          let fixedCount = 0;
+          let skippedCount = 0;
+          let errorCount = 0;
 
           try {
-            const localPaths = convertResults.value.filter((f) => f.filePath).map((f) => f.filePath);
-            if (localPaths.length === convertResults.value.length) {
-              const res = await axios.post('/api/xml3176-portal/local-fix-files', { filePaths: localPaths });
-              const data = res.data || {};
-              const results = data.results || [];
-              convertResults.value = results.map((r) => ({
-                outputName: r.name,
-                filePath: r.path,
-                content: '',
-                changed: Boolean(r.changed),
-                status: r.status,
-                message: r.message
-              }));
-              const fixedCount = data.fixedCount || 0;
-              const skippedCount = data.skippedCount || 0;
-              const errorCount = data.errorCount || 0;
-              if (fixedCount > 0) {
-                convertSuccess.value = `Đã sửa thành công ${fixedCount}/${results.length} file XML!` +
-                  (skippedCount ? ` (Bỏ qua ${skippedCount} file)` : '') +
-                  (errorCount ? ` (Lỗi ${errorCount} file)` : '');
-              } else {
-                convertSuccess.value = `Đã kiểm tra ${results.length} file: không có file nào cần sửa thêm` +
-                  (skippedCount ? ` (${skippedCount} file đã đúng chuẩn hoặc không có <Signature>)` : '') +
-                  (errorCount ? ` (${errorCount} file lỗi)` : '') + '.';
+            for (const item of convertResults.value) {
+              try {
+                const res = moveSignatureToChukydonvi(item.content);
+                if (res.changed) {
+                  const blob = new Blob([res.content], { type: 'application/xml;charset=utf-8' });
+                  if (dirHandle) {
+                    const fileHandle = await dirHandle.getFileHandle(item.outputName, { create: true });
+                    const writable = await fileHandle.createWritable();
+                    await writable.write(blob);
+                    await writable.close();
+                    item.message = `${res.message} (Đã sửa trực tiếp trong "${dirHandle.name}")`;
+                  } else {
+                    triggerBlobDownload(blob, item.outputName);
+                    await new Promise((r) => setTimeout(r, 150));
+                    item.message = `${res.message} (Đã tải xuống)`;
+                  }
+                  item.content = res.content;
+                  item.changed = true;
+                  item.status = 'done';
+                  fixedCount++;
+                } else {
+                  item.changed = false;
+                  item.status = res.status === 'error' ? 'error' : 'skip';
+                  item.message = res.message;
+                  if (item.status === 'error') errorCount++;
+                  else skippedCount++;
+                }
+              } catch (fileErr) {
+                item.status = 'error';
+                item.message = `Lỗi: ${fileErr.message || fileErr}`;
+                errorCount++;
               }
-              return;
             }
-            convertError.value = 'Vui lòng dùng nút "Chọn nhiều file XML" hoặc "Chọn thư mục" để sửa trực tiếp.';
-          } catch (err) {
-            convertError.value = err.response?.data?.message || err.message || 'Lỗi khi sửa file XML.';
+
+            if (fixedCount > 0) {
+              convertSuccess.value = `Đã sửa thành công ${fixedCount}/${convertResults.value.length} file XML!` +
+                (skippedCount ? ` (Bỏ qua ${skippedCount} file)` : '') +
+                (errorCount ? ` (Lỗi ${errorCount} file)` : '');
+            } else {
+              convertSuccess.value = `Đã kiểm tra ${convertResults.value.length} file: không có file nào cần sửa thêm` +
+                (skippedCount ? ` (${skippedCount} file đã đúng chuẩn hoặc không có <Signature>)` : '') +
+                (errorCount ? ` (${errorCount} file lỗi)` : '') + '.';
+            }
           } finally {
             convertSaving.value = false;
           }

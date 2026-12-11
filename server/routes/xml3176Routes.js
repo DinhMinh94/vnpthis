@@ -400,8 +400,14 @@ router.post('/local-pick-files', async (req, res) => {
     const ps = `
       [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
       Add-Type -AssemblyName System.Windows.Forms
+      Add-Type -AssemblyName System.Drawing
       $owner = New-Object System.Windows.Forms.Form
       $owner.TopMost = $true
+      $owner.StartPosition = 'Manual'
+      $owner.Location = New-Object System.Drawing.Point(-32000, -32000)
+      $owner.Size = New-Object System.Drawing.Size(1, 1)
+      $owner.Show()
+      $owner.Activate()
       $dlg = New-Object System.Windows.Forms.OpenFileDialog
       $dlg.Title = "Chon nhieu file XML de sua CHUKYDONVI"
       $dlg.Filter = "XML files (*.xml)|*.xml|All files (*.*)|*.*"
@@ -409,6 +415,7 @@ router.post('/local-pick-files', async (req, res) => {
       if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
         $dlg.FileNames | ConvertTo-Json -Compress
       }
+      $owner.Close()
       $owner.Dispose()
     `;
     const out = await runPowerShellDialog(ps);

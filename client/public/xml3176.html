@@ -738,7 +738,9 @@
 
         async function pickSaveDirectory() {
           if (!supportsDirPicker) {
-            ttError.value = 'Trình duyệt không hỗ trợ chọn thư mục trực tiếp (hãy dùng Chrome/Edge). Hệ thống sẽ tải về thư mục Downloads mặc định.';
+            const msg = 'Trình duyệt không hỗ trợ chọn thư mục trực tiếp (hãy dùng Chrome/Edge).';
+            ttError.value = msg;
+            convertError.value = msg;
             return null;
           }
           try {
@@ -746,10 +748,13 @@
             ttSaveDirHandle.value = handle;
             ttSaveDirName.value = handle.name;
             ttError.value = '';
+            convertError.value = '';
             return handle;
           } catch (err) {
             if (err && err.name === 'AbortError') return null;
-            ttError.value = 'Không thể mở hộp thoại chọn thư mục: ' + (err.message || err);
+            const msg = 'Không thể mở hộp thoại chọn thư mục: ' + (err.message || err);
+            ttError.value = msg;
+            convertError.value = msg;
             return null;
           }
         }
@@ -1258,9 +1263,24 @@
           convertSuccess.value = '';
 
           let dirHandle = ttSaveDirHandle.value;
-          if (supportsDirPicker && !dirHandle) {
-            dirHandle = await pickSaveDirectory();
-            if (!dirHandle) return;
+          if (supportsDirPicker) {
+            if (!dirHandle) {
+              dirHandle = await pickSaveDirectory();
+            } else if (dirHandle.queryPermission) {
+              let perm = await dirHandle.queryPermission({ mode: 'readwrite' });
+              if (perm !== 'granted' && dirHandle.requestPermission) {
+                perm = await dirHandle.requestPermission({ mode: 'readwrite' });
+              }
+              if (perm !== 'granted') {
+                dirHandle = await pickSaveDirectory();
+              }
+            }
+            if (!dirHandle) {
+              if (!convertError.value) {
+                convertError.value = 'Chưa chọn thư mục chứa file XML để ghi đè trực tiếp.';
+              }
+              return;
+            }
           }
 
           convertSaving.value = true;

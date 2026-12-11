@@ -360,11 +360,17 @@ router.get('/thanh-toan-list', async (req, res) => {
   }
 });
 
+function getPowerShellPath() {
+  const sysRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
+  const fullPath = path.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  return fs.existsSync(fullPath) ? fullPath : 'powershell.exe';
+}
+
 function runPowerShellDialog(script) {
   return new Promise((resolve, reject) => {
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
     execFile(
-      'powershell.exe',
+      getPowerShellPath(),
       ['-NoProfile', '-STA', '-EncodedCommand', encoded],
       { windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
       (err, stdout, stderr) => {

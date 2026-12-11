@@ -134,16 +134,39 @@
             <span>Tự động chuẩn hóa &lt;Signature&gt; vào &lt;CHUKYDONVI&gt; khi tải</span>
           </label>
 
-          <button
-            @click="downloadAllThanhToanXml"
-            :disabled="!token || ttBatchDownloading || ttFilteredRows.filter(r => r.ngayRa).length === 0"
-            class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
-          >
-            {{ ttBatchDownloading ? `Đang tải ${ttBatchProgress}...` : `Tải hàng loạt XML đã thanh toán (${ttFilteredRows.filter(r => r.ngayRa).length} HS)` }}
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-if="supportsDirPicker"
+              type="button"
+              @click="pickSaveDirectory"
+              :disabled="ttBatchDownloading"
+              class="px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-50"
+              title="Chọn thư mục lưu file khi tải hàng loạt"
+            >
+              📁 {{ ttSaveDirName ? `Thư mục: ${ttSaveDirName}` : 'Chọn thư mục lưu...' }}
+            </button>
+            <button
+              v-if="supportsDirPicker && ttSaveDirName"
+              type="button"
+              @click="clearSaveDirectory"
+              :disabled="ttBatchDownloading"
+              class="px-2 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-500 hover:text-red-600 hover:bg-red-50 disabled:opacity-50"
+              title="Bỏ chọn thư mục"
+            >
+              ✕
+            </button>
+            <button
+              @click="downloadAllThanhToanXml"
+              :disabled="!token || ttBatchDownloading || ttFilteredRows.filter(r => r.ngayRa).length === 0"
+              class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+            >
+              {{ ttBatchDownloading ? `Đang tải ${ttBatchProgress}...` : `Tải hàng loạt XML đã thanh toán (${ttFilteredRows.filter(r => r.ngayRa).length} HS)` }}
+            </button>
+          </div>
         </div>
 
         <p v-if="ttError" class="text-sm text-red-600">{{ ttError }}</p>
+        <p v-if="ttBatchSuccess" class="text-sm text-emerald-700 font-medium">{{ ttBatchSuccess }}</p>
       </div>
 
       <!-- Thanh Toan Table -->
@@ -462,6 +485,10 @@
         const ttFixChuky = ref(true);
         const ttBatchDownloading = ref(false);
         const ttBatchProgress = ref('');
+        const ttBatchSuccess = ref('');
+        const ttSaveDirHandle = ref(null);
+        const ttSaveDirName = ref('');
+        const supportsDirPicker = typeof window.showDirectoryPicker === 'function';
 
         const ttFilteredRows = computed(() => {
           const q = (ttFilters.value.text || '').trim().toLowerCase();
@@ -595,8 +622,31 @@
           URL.revokeObjectURL(url);
         }
 
-        async function downloadPatientXml(row, preview = false) {
-          if (!token.value || !row?.maQL) return;
+        async function pickSaveDirectory() {
+          if (!supportsDirPicker) {
+            ttError.value = 'Trình duyệt không hỗ trợ chọn thư mục trực tiếp (hãy dùng Chrome/Edge). Hệ thống sẽ tải về thư mục Downloads mặc định.';
+            return null;
+          }
+          try {
+            const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+            ttSaveDirHandle.value = handle;
+            ttSaveDirName.value = handle.name;
+            ttError.value = '';
+            return handle;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return null;
+            ttError.value = 'Không thể mở hộp thoại chọn thư mục: ' + (err.message || err);
+            return null;
+          }
+        }
+
+        function clearSaveDirectory() {
+          ttSaveDirHandle.value = null;
+          ttSaveDirName.value = '';
+        }
+
+        async function downloadPatientXml(row, preview = false, dirHandle = null) {
+          if (!token.value || !row?.maQL) return false;
           ttError.value = '';
           try {
             const params = new URLSearchParams({
@@ -626,10 +676,19 @@
               });
               const safeName = (row.hoTen || '').replace(/[\\/:*?"<>|]/g, '').trim();
               const filename = `${row.maBN || row.maQL}_${safeName || 'hoso'}.xml`;
-              triggerBlobDownload(res.data, filename);
+              if (dirHandle) {
+                const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
+                const writable = await fileHandle.createWritable();
+                await writable.write(res.data);
+                await writable.close();
+              } else {
+                triggerBlobDownload(res.data, filename);
+              }
             }
+            return true;
           } catch (err) {
             ttError.value = err.response?.data?.message || err.message || `Lỗi tải XML bệnh nhân ${row.maBN || row.maQL}.`;
+            return false;
           }
         }
 
@@ -637,12 +696,41 @@
           const paidRows = ttFilteredRows.value.filter((r) => r.ngayRa);
           if (!paidRows.length) return;
           ttError.value = '';
+          ttBatchSuccess.value = '';
+
+          let dirHandle = null;
+          if (supportsDirPicker) {
+            dirHandle = ttSaveDirHandle.value;
+            if (!dirHandle) {
+              dirHandle = await pickSaveDirectory();
+              if (!dirHandle) return;
+            } else if (dirHandle.queryPermission) {
+              let perm = await dirHandle.queryPermission({ mode: 'readwrite' });
+              if (perm !== 'granted' && dirHandle.requestPermission) {
+                perm = await dirHandle.requestPermission({ mode: 'readwrite' });
+              }
+              if (perm !== 'granted') {
+                dirHandle = await pickSaveDirectory();
+                if (!dirHandle) return;
+              }
+            }
+          }
+
           ttBatchDownloading.value = true;
+          let okCount = 0;
           try {
             for (let i = 0; i < paidRows.length; i++) {
               ttBatchProgress.value = `${i + 1}/${paidRows.length}`;
-              await downloadPatientXml(paidRows[i], false);
-              await new Promise((r) => setTimeout(r, 200));
+              const ok = await downloadPatientXml(paidRows[i], false, dirHandle);
+              if (ok) okCount++;
+              if (!dirHandle) {
+                await new Promise((r) => setTimeout(r, 200));
+              }
+            }
+            if (dirHandle) {
+              ttBatchSuccess.value = `Đã lưu ${okCount}/${paidRows.length} file XML vào thư mục "${dirHandle.name}".`;
+            } else {
+              ttBatchSuccess.value = `Đã tải xong ${okCount}/${paidRows.length} file XML.`;
             }
           } finally {
             ttBatchDownloading.value = false;
@@ -836,6 +924,11 @@
           ttFixChuky,
           ttBatchDownloading,
           ttBatchProgress,
+          ttBatchSuccess,
+          ttSaveDirName,
+          supportsDirPicker,
+          pickSaveDirectory,
+          clearSaveDirectory,
           fetchThanhToanList,
           downloadPatientXml,
           downloadAllThanhToanXml,

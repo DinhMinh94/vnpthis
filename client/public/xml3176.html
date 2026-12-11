@@ -1150,25 +1150,9 @@
         async function pickMultipleXmlFiles() {
           convertError.value = '';
           convertSuccess.value = '';
-          if (supportsFilePicker) {
-            try {
-              const handles = await window.showOpenFilePicker({
-                multiple: true,
-                types: [{ description: 'XML Files', accept: { 'application/xml': ['.xml'], 'text/xml': ['.xml'] } }]
-              });
-              const entries = [];
-              for (const handle of handles) {
-                const file = await handle.getFile();
-                const text = await file.text();
-                entries.push({ name: file.name, handle, content: text });
-              }
-              await addConvertEntries(entries);
-              return;
-            } catch (err) {
-              if (err && err.name === 'AbortError') return;
-            }
+          if (xmlConvertInput.value) {
+            xmlConvertInput.value.click();
           }
-          convertError.value = 'Trình duyệt không hỗ trợ sửa trực tiếp file. Vui lòng dùng Chrome hoặc Edge.';
         }
 
         async function addConvertFiles(fileList) {
@@ -1292,15 +1276,6 @@
                 if (res.changed) {
                   const blob = new Blob([res.content], { type: 'application/xml;charset=utf-8' });
                   if (item.handle) {
-                    if (item.handle.queryPermission) {
-                      let perm = await item.handle.queryPermission({ mode: 'readwrite' });
-                      if (perm !== 'granted' && item.handle.requestPermission) {
-                        perm = await item.handle.requestPermission({ mode: 'readwrite' });
-                      }
-                      if (perm !== 'granted') {
-                        throw new Error('Không có quyền ghi trực tiếp vào file.');
-                      }
-                    }
                     const writable = await item.handle.createWritable();
                     await writable.write(blob);
                     await writable.close();
@@ -1310,9 +1285,9 @@
                     const writable = await fileHandle.createWritable();
                     await writable.write(blob);
                     await writable.close();
-                    item.message = `${res.message} (Đã ghi vào "${batchDirHandle.name}")`;
+                    item.message = `${res.message} (Đã ghi đè trong "${batchDirHandle.name}")`;
                   } else {
-                    throw new Error('Không có quyền ghi trực tiếp. Hãy dùng nút "Chọn nhiều file XML" hoặc "Chọn thư mục".');
+                    throw new Error('Bạn đã hủy chọn thư mục chứa file để ghi đè.');
                   }
                   item.content = res.content;
                   item.changed = true;

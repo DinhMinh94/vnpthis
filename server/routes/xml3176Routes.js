@@ -371,10 +371,11 @@ function runPowerShellDialog(script) {
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
     execFile(
       getPowerShellPath(),
-      ['-NoProfile', '-STA', '-EncodedCommand', encoded],
-      { windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
+      ['-NoProfile', '-WindowStyle', 'Hidden', '-STA', '-EncodedCommand', encoded],
+      { maxBuffer: 2 * 1024 * 1024, timeout: 120000 },
       (err, stdout, stderr) => {
         if (err) {
+          console.error('[xml3176 local dialog error]', err.message, stderr);
           return reject(new Error(stderr || err.message));
         }
         resolve((stdout || '').trim());

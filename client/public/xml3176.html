@@ -467,6 +467,25 @@
           </div>
         </div>
 
+        <!-- Local folder path quick bar -->
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input
+            v-model="localFolderPath"
+            @keyup.enter="scanLocalFolder"
+            type="text"
+            class="flex-1 px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg"
+            placeholder="Dán đường dẫn thư mục XML trên máy (VD: C:\Users\...\Desktop\3176)"
+          />
+          <button
+            type="button"
+            @click="scanLocalFolder"
+            :disabled="convertSaving || !localFolderPath.trim()"
+            class="px-4 py-2 text-sm font-semibold rounded-lg bg-slate-800 hover:bg-slate-900 text-white disabled:opacity-50 whitespace-nowrap"
+          >
+            🔍 Nạp file trong thư mục
+          </button>
+        </div>
+
         <!-- Dropzone -->
         <div
           @click="pickMultipleXmlFiles"
@@ -622,6 +641,7 @@
         const convertSaving = ref(false);
         const convertError = ref('');
         const convertSuccess = ref('');
+        const localFolderPath = ref(localStorage.getItem('xml3176_local_folder') || '');
 
         const ttFilteredRows = computed(() => {
           const q = (ttFilters.value.text || '').trim().toLowerCase();
@@ -1234,12 +1254,45 @@
           triggerBlobDownload(blob, item.outputName);
         }
 
+        async function scanLocalFolder() {
+          const folder = (localFolderPath.value || '').trim();
+          if (!folder) return;
+          convertError.value = '';
+          convertSuccess.value = '';
+          convertSaving.value = true;
+          try {
+            localStorage.setItem('xml3176_local_folder', folder);
+            const res = await axios.post('/api/xml3176-portal/local-scan-folder', { folderPath: folder });
+            const files = res.data.files || [];
+            if (files.length === 0) {
+              convertError.value = `Không tìm thấy file .xml nào trong thư mục "${folder}".`;
+              return;
+            }
+            convertResults.value = files.map((f) => ({
+              outputName: f.name,
+              filePath: f.path,
+              content: '',
+              changed: false,
+              status: 'pending',
+              message: `Chờ sửa trực tiếp: ${f.path}`
+            }));
+          } catch (err) {
+            convertError.value = err.response?.data?.message || err.message || 'Lỗi đọc thư mục.';
+          } finally {
+            convertSaving.value = false;
+          }
+        }
+
         async function convertDirectoryInPlace() {
           convertError.value = '';
           convertSuccess.value = '';
           try {
             const res = await axios.post('/api/xml3176-portal/local-pick-folder');
             if (res.data.cancelled) return;
+            if (res.data.folderPath) {
+              localFolderPath.value = res.data.folderPath;
+              localStorage.setItem('xml3176_local_folder', res.data.folderPath);
+            }
             const files = res.data.files || [];
             if (files.length === 0) {
               convertError.value = `Không tìm thấy file .xml nào trong thư mục "${res.data.folderPath}".`;
@@ -1363,6 +1416,8 @@
           convertSaving,
           convertError,
           convertSuccess,
+          localFolderPath,
+          scanLocalFolder,
           xmlConvertInput,
           pickMultipleXmlFiles,
           onConvertFilesSelected,

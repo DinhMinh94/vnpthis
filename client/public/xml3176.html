@@ -477,8 +477,8 @@
           :class="convertDragOver ? 'border-blue-500 bg-blue-50' : 'border-slate-300 bg-slate-50 hover:bg-slate-100'"
           class="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition"
         >
-          <p class="text-sm font-semibold text-slate-700">Kéo thả các file XML vào đây hoặc bấm để chọn nhiều file</p>
-          <p class="text-xs text-slate-500 mt-1">Sau khi chọn file, bấm nút <b>Sửa</b> bên dưới để chuyển thẻ &lt;Signature&gt; vào &lt;CHUKYDONVI&gt;</p>
+          <p class="text-sm font-semibold text-slate-700">Bấm để chọn nhiều file XML hoặc chọn cả thư mục</p>
+          <p class="text-xs text-slate-500 mt-1">Sau khi chọn, bấm nút <b>🔧 Sửa</b> để ghi đè trực tiếp vào file cũ (không tải về, không sinh file mới)</p>
           <input
             ref="xmlConvertInput"
             type="file"
@@ -496,26 +496,6 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button
-              v-if="supportsDirPicker"
-              type="button"
-              @click="pickSaveDirectory"
-              :disabled="convertSaving"
-              class="px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-50"
-              title="Chọn thư mục lưu để không phải xác nhận từng file"
-            >
-              📁 {{ ttSaveDirName ? `Thư mục: ${ttSaveDirName}` : 'Chọn thư mục lưu...' }}
-            </button>
-            <button
-              v-if="supportsDirPicker && ttSaveDirName"
-              type="button"
-              @click="clearSaveDirectory"
-              :disabled="convertSaving"
-              class="px-2 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-500 hover:text-red-600 hover:bg-red-50 disabled:opacity-50"
-              title="Bỏ chọn thư mục"
-            >
-              ✕
-            </button>
-            <button
               type="button"
               @click="clearConvertFiles"
               :disabled="convertResults.length === 0 || convertSaving"
@@ -529,7 +509,7 @@
               :disabled="convertResults.length === 0 || convertSaving"
               class="px-5 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
             >
-              {{ convertSaving ? 'Đang sửa...' : `🔧 Sửa (${convertResults.length} file)` }}
+              {{ convertSaving ? 'Đang sửa...' : `🔧 Sửa trực tiếp (${convertResults.length} file)` }}
             </button>
           </div>
         </div>
@@ -1170,9 +1150,25 @@
         async function pickMultipleXmlFiles() {
           convertError.value = '';
           convertSuccess.value = '';
-          if (xmlConvertInput.value) {
-            xmlConvertInput.value.click();
+          if (supportsFilePicker) {
+            try {
+              const handles = await window.showOpenFilePicker({
+                multiple: true,
+                types: [{ description: 'XML Files', accept: { 'application/xml': ['.xml'], 'text/xml': ['.xml'] } }]
+              });
+              const entries = [];
+              for (const handle of handles) {
+                const file = await handle.getFile();
+                const text = await file.text();
+                entries.push({ name: file.name, handle, content: text });
+              }
+              await addConvertEntries(entries);
+              return;
+            } catch (err) {
+              if (err && err.name === 'AbortError') return;
+            }
           }
+          convertError.value = 'Trình duyệt không hỗ trợ sửa trực tiếp file. Vui lòng dùng Chrome hoặc Edge.';
         }
 
         async function addConvertFiles(fileList) {
@@ -1296,20 +1292,27 @@
                 if (res.changed) {
                   const blob = new Blob([res.content], { type: 'application/xml;charset=utf-8' });
                   if (item.handle) {
+                    if (item.handle.queryPermission) {
+                      let perm = await item.handle.queryPermission({ mode: 'readwrite' });
+                      if (perm !== 'granted' && item.handle.requestPermission) {
+                        perm = await item.handle.requestPermission({ mode: 'readwrite' });
+                      }
+                      if (perm !== 'granted') {
+                        throw new Error('Không có quyền ghi trực tiếp vào file.');
+                      }
+                    }
                     const writable = await item.handle.createWritable();
                     await writable.write(blob);
                     await writable.close();
-                    item.message = `${res.message} (Đã ghi đè trực tiếp)`;
+                    item.message = `${res.message} (Đã sửa trực tiếp file gốc)`;
                   } else if (batchDirHandle) {
                     const fileHandle = await batchDirHandle.getFileHandle(item.outputName, { create: true });
                     const writable = await fileHandle.createWritable();
                     await writable.write(blob);
                     await writable.close();
-                    item.message = `${res.message} (Đã lưu vào "${batchDirHandle.name}")`;
+                    item.message = `${res.message} (Đã ghi vào "${batchDirHandle.name}")`;
                   } else {
-                    triggerBlobDownload(blob, item.outputName);
-                    await new Promise((r) => setTimeout(r, 150));
-                    item.message = `${res.message} (Đã tải xuống)`;
+                    throw new Error('Không có quyền ghi trực tiếp. Hãy dùng nút "Chọn nhiều file XML" hoặc "Chọn thư mục".');
                   }
                   item.content = res.content;
                   item.changed = true;

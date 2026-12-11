@@ -95,6 +95,13 @@
       >
         Báo cáo XML 3176 &amp; Theo Mã QL
       </button>
+      <button
+        @click="activeTab = 'convert'"
+        :class="activeTab === 'convert' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-600 hover:text-slate-900'"
+        class="px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 transition"
+      >
+        Chuyển đổi &amp; Tách XML
+      </button>
     </div>
 
     <!-- TAB 1: THANH TOAN KHAM BENH -->
@@ -432,6 +439,135 @@
       </div>
     </div>
 
+    <!-- TAB 3: CHUYEN DOI & TACH XML -->
+    <div v-show="activeTab === 'convert'" class="space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-semibold text-slate-800">Chuyển thẻ &lt;Signature&gt; vào &lt;CHUKYDONVI&gt; &amp; Tách hồ sơ XML</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Chuẩn hóa cấu trúc XML BHXH (loại bỏ thẻ <code>&lt;HOSO nil/&gt;</code>, sửa <code>Signature</code>/<code>SignatureProperty</code>) và hỗ trợ tách file nhiều hồ sơ.</p>
+          </div>
+        </div>
+
+        <!-- Options -->
+        <div class="flex flex-wrap items-center gap-6 p-3 rounded-lg bg-slate-50 border border-slate-200">
+          <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <input type="checkbox" v-model="convertSplitHoso" @change="reprocessConvertFiles" class="rounded text-blue-600" />
+            <span>Tách từng <code>&lt;HOSO&gt;</code> thành file riêng (<code>SOLUONGHOSO = 1</code>)</span>
+          </label>
+          <label v-if="convertSplitHoso" class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <input type="checkbox" v-model="convertClearSigWhenSplit" @change="reprocessConvertFiles" class="rounded text-blue-600" />
+            <span>Xóa chữ ký cũ khi tách (để ký lại, tránh lỗi 125)</span>
+          </label>
+        </div>
+
+        <!-- Dropzone -->
+        <div
+          @click="$refs.xmlConvertInput.click()"
+          @dragover.prevent="convertDragOver = true"
+          @dragleave="convertDragOver = false"
+          @drop.prevent="onConvertDrop"
+          :class="convertDragOver ? 'border-blue-500 bg-blue-50' : 'border-slate-300 bg-slate-50 hover:bg-slate-100'"
+          class="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition"
+        >
+          <p class="text-sm font-semibold text-slate-700">Kéo thả các file XML vào đây hoặc bấm để chọn nhiều file</p>
+          <p class="text-xs text-slate-500 mt-1">Xử lý trực tiếp trên trình duyệt — hỗ trợ chọn thư mục lưu hàng loạt</p>
+          <input
+            ref="xmlConvertInput"
+            type="file"
+            accept=".xml,text/xml,application/xml"
+            multiple
+            class="hidden"
+            @change="onConvertFilesSelected"
+          />
+        </div>
+
+        <!-- Action bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div class="text-sm text-slate-600">
+            Đã nạp <b>{{ convertSourceFiles.length }}</b> file nguồn → <b>{{ convertResults.length }}</b> file đầu ra
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-if="supportsDirPicker"
+              type="button"
+              @click="pickSaveDirectory"
+              :disabled="convertSaving"
+              class="px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-50"
+            >
+              📁 {{ ttSaveDirName ? `Thư mục: ${ttSaveDirName}` : 'Chọn thư mục lưu...' }}
+            </button>
+            <button
+              v-if="supportsDirPicker && ttSaveDirName"
+              type="button"
+              @click="clearSaveDirectory"
+              :disabled="convertSaving"
+              class="px-2 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-500 hover:text-red-600 hover:bg-red-50 disabled:opacity-50"
+              title="Bỏ chọn thư mục"
+            >
+              ✕
+            </button>
+            <button
+              type="button"
+              @click="clearConvertFiles"
+              :disabled="convertSourceFiles.length === 0 || convertSaving"
+              class="px-3 py-2 text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-50"
+            >
+              Xóa danh sách
+            </button>
+            <button
+              type="button"
+              @click="saveAllConvertedXml"
+              :disabled="convertResults.filter(f => f.changed).length === 0 || convertSaving"
+              class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+            >
+              {{ convertSaving ? 'Đang lưu...' : `Lưu tất cả (${convertResults.filter(f => f.changed).length} file)` }}
+            </button>
+          </div>
+        </div>
+
+        <p v-if="convertError" class="text-sm text-red-600">{{ convertError }}</p>
+        <p v-if="convertSuccess" class="text-sm text-emerald-700 font-medium">{{ convertSuccess }}</p>
+      </div>
+
+      <!-- Results list -->
+      <div v-if="convertResults.length > 0" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3 border-b border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800">
+          Kết quả xử lý ({{ convertResults.length }} file)
+        </div>
+        <div class="divide-y divide-slate-200">
+          <div v-for="(item, idx) in convertResults" :key="idx" class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="font-medium text-sm text-slate-900 truncate">{{ item.outputName }}</span>
+                <span
+                  :class="item.changed ? 'bg-emerald-100 text-emerald-800' : (item.status === 'error' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800')"
+                  class="px-2 py-0.5 text-xs font-medium rounded-full"
+                >
+                  {{ item.changed ? 'Sẵn sàng lưu' : (item.status === 'error' ? 'Lỗi' : 'Bỏ qua') }}
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">{{ item.message }}</p>
+            </div>
+            <div v-if="item.changed" class="flex items-center gap-1.5">
+              <button
+                @click="previewConvertedXml(item)"
+                class="px-2.5 py-1 text-xs font-medium rounded bg-slate-100 hover:bg-slate-200 text-slate-700"
+              >
+                Xem XML
+              </button>
+              <button
+                @click="downloadConvertedItem(item)"
+                class="px-2.5 py-1 text-xs font-medium rounded bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                Tải xuống
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- XML Preview Modal -->
     <div v-if="previewModal.open" class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
       <div class="bg-white rounded-xl max-w-5xl w-full max-h-[88vh] flex flex-col shadow-xl">
@@ -489,6 +625,16 @@
         const ttSaveDirHandle = ref(null);
         const ttSaveDirName = ref('');
         const supportsDirPicker = typeof window.showDirectoryPicker === 'function';
+
+        // Tab 3: Chuyen doi & Tach XML
+        const convertSplitHoso = ref(false);
+        const convertClearSigWhenSplit = ref(true);
+        const convertDragOver = ref(false);
+        const convertSourceFiles = ref([]);
+        const convertResults = ref([]);
+        const convertSaving = ref(false);
+        const convertError = ref('');
+        const convertSuccess = ref('');
 
         const ttFilteredRows = computed(() => {
           const q = (ttFilters.value.text || '').trim().toLowerCase();
@@ -900,6 +1046,263 @@
           return String(val).replace('T', ' ').slice(0, 16);
         }
 
+        function normalizeSignatureStructure(sigXml) {
+          return sigXml
+            .replace(/(<(?:[a-zA-Z0-9_-]+:)?Signature\b[^>]*?)\s+Id="[^"]*"/, '$1')
+            .replace(/(<(?:[a-zA-Z0-9_-]+:)?SignatureProperties\b[^>]*?)\s+xmlns=""/, '$1')
+            .replace(/(<(?:[a-zA-Z0-9_-]+:)?SignatureProperty\b[^>]*?)\s+Target="[^"]*"/, '$1');
+        }
+
+        function clearSignatureForResign(xmlContent) {
+          let cleaned = xmlContent.replace(/<HOSO\b[^>]*\/>\s*/g, '');
+          cleaned = cleaned.replace(/<((?:[a-zA-Z0-9_-]+:)?)Signature\b[^>]*>[\s\S]*?<\/\1Signature>\s*/g, '');
+          cleaned = cleaned.replace(/<CHUKYDONVI\b([^>]*)>[\s\S]*?<\/CHUKYDONVI>/g, '<CHUKYDONVI$1 />');
+          return cleaned;
+        }
+
+        function moveSignatureToChukydonvi(xmlContent) {
+          const sigRegex = /<((?:[a-zA-Z0-9_-]+:)?)Signature\b[^>]*>[\s\S]*?<\/\1Signature>/;
+          const chukySelfClosingRegex = /<CHUKYDONVI\b([^>]*)\/>/;
+          const chukyPairedRegex = /<CHUKYDONVI\b([^>]*)>([\s\S]*?)<\/CHUKYDONVI>/;
+
+          const cleaned = xmlContent.replace(/<HOSO\b[^>]*\/>\s*/g, '');
+          const removedNil = cleaned !== xmlContent;
+
+          const pairedMatch = cleaned.match(chukyPairedRegex);
+          if (pairedMatch && sigRegex.test(pairedMatch[2])) {
+            const existingSig = pairedMatch[2].match(sigRegex)[0];
+            const normalizedExisting = normalizeSignatureStructure(existingSig);
+            if (normalizedExisting !== existingSig || removedNil) {
+              return {
+                changed: true,
+                status: 'ok',
+                message: removedNil
+                  ? 'Đã loại bỏ <HOSO nil/> và chuẩn hóa cấu trúc <Signature>.'
+                  : 'Đã chuẩn hóa cấu trúc <Signature> trong <CHUKYDONVI>.',
+                content: cleaned.replace(existingSig, normalizedExisting)
+              };
+            }
+            return {
+              changed: false,
+              status: 'skip',
+              message: 'Thẻ <Signature> đã nằm sẵn bên trong <CHUKYDONVI> và đúng cấu trúc.',
+              content: cleaned
+            };
+          }
+
+          const sigMatch = cleaned.match(sigRegex);
+          if (!sigMatch) {
+            if (removedNil) {
+              return {
+                changed: true,
+                status: 'ok',
+                message: 'Đã loại bỏ thẻ <HOSO nil/>.',
+                content: cleaned
+              };
+            }
+            return {
+              changed: false,
+              status: 'skip',
+              message: 'Không tìm thấy thẻ <Signature> trong file XML.',
+              content: cleaned
+            };
+          }
+
+          const signatureXml = normalizeSignatureStructure(sigMatch[0]);
+          let updated = cleaned.slice(0, sigMatch.index) + cleaned.slice(sigMatch.index + sigMatch[0].length);
+
+          if (chukySelfClosingRegex.test(updated)) {
+            updated = updated.replace(chukySelfClosingRegex, (_, attrs) => {
+              const cleanAttrs = attrs ? attrs.trimEnd() : '';
+              return `<CHUKYDONVI${cleanAttrs}>${signatureXml}</CHUKYDONVI>`;
+            });
+          } else if (chukyPairedRegex.test(updated)) {
+            updated = updated.replace(chukyPairedRegex, (_, attrs, inner) => {
+              return `<CHUKYDONVI${attrs || ''}>${inner.trim()}${signatureXml}</CHUKYDONVI>`;
+            });
+          } else if (/<\/GIAMDINHHS>/i.test(updated)) {
+            updated = updated.replace(/<\/GIAMDINHHS>/i, (tag) => `<CHUKYDONVI>${signatureXml}</CHUKYDONVI>${tag}`);
+          } else {
+            return {
+              changed: false,
+              status: 'error',
+              message: 'Không tìm thấy thẻ <CHUKYDONVI> hoặc </GIAMDINHHS> để chèn chữ ký.',
+              content: cleaned
+            };
+          }
+
+          return {
+            changed: true,
+            status: 'ok',
+            message: 'Đã chuyển thẻ <Signature> vào trong <CHUKYDONVI> thành công.',
+            content: updated
+          };
+        }
+
+        function splitXmlByHoso(xmlContent) {
+          const dsMatch = xmlContent.match(/(<DANHSACHHOSO\b[^>]*>)([\s\S]*?)(<\/DANHSACHHOSO>)/);
+          if (!dsMatch) return [];
+          const cleanInner = dsMatch[2].replace(/<HOSO\b[^>]*\/>\s*/g, '');
+          const hosoMatches = cleanInner.match(/<HOSO\b[^>]*>[\s\S]*?<\/HOSO>/g);
+          if (!hosoMatches || hosoMatches.length === 0) return [];
+
+          const innerStart = dsMatch.index + dsMatch[1].length;
+          const innerEnd = innerStart + dsMatch[2].length;
+          let prefix = xmlContent.slice(0, innerStart);
+          prefix = prefix.replace(/<SOLUONGHOSO>\s*\d+\s*<\/SOLUONGHOSO>/, '<SOLUONGHOSO>1</SOLUONGHOSO>');
+          const suffix = xmlContent.slice(innerEnd);
+
+          return hosoMatches.map((hoso) => prefix + hoso + suffix);
+        }
+
+        function buildConvertedFilename(name, suffix = '_fixed') {
+          const dotIdx = name.lastIndexOf('.');
+          if (dotIdx === -1) return `${name}${suffix}.xml`;
+          return `${name.slice(0, dotIdx)}${suffix}${name.slice(dotIdx)}`;
+        }
+
+        function reprocessConvertFiles() {
+          convertError.value = '';
+          convertSuccess.value = '';
+          const out = [];
+          for (const src of convertSourceFiles.value) {
+            if (convertSplitHoso.value) {
+              const prepared = convertClearSigWhenSplit.value
+                ? clearSignatureForResign(src.content)
+                : moveSignatureToChukydonvi(src.content).content;
+              const parts = splitXmlByHoso(prepared);
+              if (parts.length === 0) {
+                out.push({
+                  outputName: src.name,
+                  changed: false,
+                  status: 'error',
+                  message: 'Không tìm thấy thẻ <HOSO> hợp lệ trong <DANHSACHHOSO>.',
+                  content: src.content
+                });
+              } else {
+                const padLen = Math.max(2, String(parts.length).length);
+                parts.forEach((partContent, idx) => {
+                  const seq = String(idx + 1).padStart(padLen, '0');
+                  out.push({
+                    outputName: buildConvertedFilename(src.name, `_${seq}`),
+                    changed: true,
+                    status: 'ok',
+                    message: `Hồ sơ ${idx + 1}/${parts.length} từ "${src.name}" (SOLUONGHOSO = 1).`,
+                    content: partContent
+                  });
+                });
+              }
+            } else {
+              const res = moveSignatureToChukydonvi(src.content);
+              out.push({
+                outputName: buildConvertedFilename(src.name, '_fixed'),
+                ...res
+              });
+            }
+          }
+          convertResults.value = out;
+        }
+
+        async function addConvertFiles(fileList) {
+          convertError.value = '';
+          convertSuccess.value = '';
+          for (const file of fileList) {
+            const text = await file.text();
+            const existingIdx = convertSourceFiles.value.findIndex((f) => f.name === file.name);
+            if (existingIdx >= 0) {
+              convertSourceFiles.value[existingIdx] = { name: file.name, content: text };
+            } else {
+              convertSourceFiles.value.push({ name: file.name, content: text });
+            }
+          }
+          reprocessConvertFiles();
+        }
+
+        function onConvertFilesSelected(e) {
+          if (e.target.files && e.target.files.length) {
+            addConvertFiles(e.target.files);
+            e.target.value = '';
+          }
+        }
+
+        function onConvertDrop(e) {
+          convertDragOver.value = false;
+          if (e.dataTransfer.files && e.dataTransfer.files.length) {
+            addConvertFiles(e.dataTransfer.files);
+          }
+        }
+
+        function clearConvertFiles() {
+          convertSourceFiles.value = [];
+          convertResults.value = [];
+          convertError.value = '';
+          convertSuccess.value = '';
+        }
+
+        function previewConvertedXml(item) {
+          previewModal.value = {
+            open: true,
+            filename: item.outputName,
+            xml: item.content,
+            copied: false
+          };
+        }
+
+        function downloadConvertedItem(item) {
+          const blob = new Blob([item.content], { type: 'application/xml;charset=utf-8' });
+          triggerBlobDownload(blob, item.outputName);
+        }
+
+        async function saveAllConvertedXml() {
+          const items = convertResults.value.filter((f) => f.changed);
+          if (!items.length) return;
+          convertError.value = '';
+          convertSuccess.value = '';
+
+          let dirHandle = null;
+          if (supportsDirPicker) {
+            dirHandle = ttSaveDirHandle.value;
+            if (!dirHandle) {
+              dirHandle = await pickSaveDirectory();
+              if (!dirHandle) return;
+            } else if (dirHandle.queryPermission) {
+              let perm = await dirHandle.queryPermission({ mode: 'readwrite' });
+              if (perm !== 'granted' && dirHandle.requestPermission) {
+                perm = await dirHandle.requestPermission({ mode: 'readwrite' });
+              }
+              if (perm !== 'granted') {
+                dirHandle = await pickSaveDirectory();
+                if (!dirHandle) return;
+              }
+            }
+          }
+
+          convertSaving.value = true;
+          let saved = 0;
+          try {
+            for (const item of items) {
+              const blob = new Blob([item.content], { type: 'application/xml;charset=utf-8' });
+              if (dirHandle) {
+                const fileHandle = await dirHandle.getFileHandle(item.outputName, { create: true });
+                const writable = await fileHandle.createWritable();
+                await writable.write(blob);
+                await writable.close();
+              } else {
+                triggerBlobDownload(blob, item.outputName);
+                await new Promise((r) => setTimeout(r, 150));
+              }
+              saved++;
+            }
+            convertSuccess.value = dirHandle
+              ? `Đã lưu ${saved}/${items.length} file XML vào thư mục "${dirHandle.name}".`
+              : `Đã tải xuống ${saved}/${items.length} file XML.`;
+          } catch (err) {
+            convertError.value = err.message || 'Lỗi khi lưu file XML.';
+          } finally {
+            convertSaving.value = false;
+          }
+        }
+
         onMounted(() => {
           if (token.value) {
             fetchThanhToanList();
@@ -956,7 +1359,22 @@
           copyPreviewXml,
           downloadPreviewXml,
           formatMoney,
-          formatDateTime
+          formatDateTime,
+          convertSplitHoso,
+          convertClearSigWhenSplit,
+          convertDragOver,
+          convertSourceFiles,
+          convertResults,
+          convertSaving,
+          convertError,
+          convertSuccess,
+          reprocessConvertFiles,
+          onConvertFilesSelected,
+          onConvertDrop,
+          clearConvertFiles,
+          previewConvertedXml,
+          downloadConvertedItem,
+          saveAllConvertedXml
         };
       }
     }).mount('#app');

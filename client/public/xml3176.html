@@ -442,11 +442,20 @@
     <!-- TAB 3: SUA CHUKYDONVI -->
     <div v-show="activeTab === 'convert'" class="space-y-4">
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="font-semibold text-slate-800">Chuyển thẻ &lt;Signature&gt; vào &lt;CHUKYDONVI&gt; (XML BHXH)</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Kéo thả hoặc chọn nhiều file XML để tự động đưa thẻ <code>&lt;Signature&gt;</code> vào trong <code>&lt;CHUKYDONVI&gt;</code>, chuẩn hóa <code>SignatureProperty</code> và loại bỏ thẻ <code>&lt;HOSO nil/&gt;</code>.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Chọn cả thư mục để sửa trực tiếp tất cả file XML (không sinh file mới), hoặc kéo thả từng file.</p>
           </div>
+          <button
+            v-if="supportsDirPicker"
+            type="button"
+            @click="convertDirectoryInPlace"
+            :disabled="convertSaving"
+            class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
+          >
+            {{ convertSaving ? 'Đang xử lý thư mục...' : '📂 Chọn thư mục & Sửa trực tiếp' }}
+          </button>
         </div>
 
         <!-- Dropzone -->
@@ -1186,6 +1195,92 @@
           triggerBlobDownload(blob, item.outputName);
         }
 
+        async function convertDirectoryInPlace() {
+          if (!supportsDirPicker) {
+            convertError.value = 'Trình duyệt không hỗ trợ chọn thư mục trực tiếp (vui lòng dùng Chrome hoặc Edge).';
+            return;
+          }
+          convertError.value = '';
+          convertSuccess.value = '';
+
+          let dirHandle;
+          try {
+            dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            convertError.value = 'Không thể mở hộp thoại chọn thư mục: ' + (err.message || err);
+            return;
+          }
+
+          convertSaving.value = true;
+          convertSourceFiles.value = [];
+          convertResults.value = [];
+
+          let totalXml = 0;
+          let updatedCount = 0;
+          let skippedCount = 0;
+          let errorCount = 0;
+          const results = [];
+
+          try {
+            for await (const entry of dirHandle.values()) {
+              if (entry.kind !== 'file' || !entry.name.toLowerCase().endsWith('.xml')) continue;
+              totalXml++;
+              try {
+                const file = await entry.getFile();
+                const text = await file.text();
+                const res = moveSignatureToChukydonvi(text);
+
+                if (res.changed) {
+                  const writable = await entry.createWritable();
+                  await writable.write(new Blob([res.content], { type: 'application/xml;charset=utf-8' }));
+                  await writable.close();
+                  updatedCount++;
+                  results.push({
+                    outputName: entry.name,
+                    changed: true,
+                    status: 'ok',
+                    message: `${res.message} (Đã ghi đè trực tiếp)`,
+                    content: res.content
+                  });
+                } else {
+                  if (res.status === 'error') errorCount++;
+                  else skippedCount++;
+                  results.push({
+                    outputName: entry.name,
+                    changed: false,
+                    status: res.status,
+                    message: res.message,
+                    content: res.content
+                  });
+                }
+              } catch (fileErr) {
+                errorCount++;
+                results.push({
+                  outputName: entry.name,
+                  changed: false,
+                  status: 'error',
+                  message: `Lỗi xử lý file: ${fileErr.message || fileErr}`,
+                  content: ''
+                });
+              }
+            }
+
+            convertResults.value = results;
+            if (totalXml === 0) {
+              convertError.value = `Không tìm thấy file .xml nào trong thư mục "${dirHandle.name}".`;
+            } else {
+              convertSuccess.value = `Hoàn tất sửa trực tiếp trong thư mục "${dirHandle.name}": Đã sửa ${updatedCount}/${totalXml} file XML` +
+                (skippedCount ? `, bỏ qua ${skippedCount} file` : '') +
+                (errorCount ? `, lỗi ${errorCount} file` : '') + '.';
+            }
+          } catch (err) {
+            convertError.value = 'Lỗi khi duyệt thư mục: ' + (err.message || err);
+          } finally {
+            convertSaving.value = false;
+          }
+        }
+
         async function saveAllConvertedXml() {
           const items = convertResults.value.filter((f) => f.changed);
           if (!items.length) return;
@@ -1304,6 +1399,7 @@
           clearConvertFiles,
           previewConvertedXml,
           downloadConvertedItem,
+          convertDirectoryInPlace,
           saveAllConvertedXml
         };
       }

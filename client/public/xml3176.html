@@ -1141,25 +1141,28 @@
         }
 
         async function addConvertFiles(fileList) {
+          const files = Array.from(fileList || []);
           const entries = [];
-          for (const file of fileList) {
+          for (const file of files) {
             const text = await file.text();
             entries.push({ name: file.name, handle: null, content: text });
           }
           await addConvertEntries(entries);
         }
 
-        function onConvertFilesSelected(e) {
-          if (e.target.files && e.target.files.length) {
-            addConvertFiles(e.target.files);
-            e.target.value = '';
+        async function onConvertFilesSelected(e) {
+          const files = Array.from(e.target.files || []);
+          e.target.value = '';
+          if (files.length) {
+            await addConvertFiles(files);
           }
         }
 
-        function onConvertDrop(e) {
+        async function onConvertDrop(e) {
           convertDragOver.value = false;
-          if (e.dataTransfer.files && e.dataTransfer.files.length) {
-            addConvertFiles(e.dataTransfer.files);
+          const files = Array.from(e.dataTransfer?.files || []);
+          if (files.length) {
+            await addConvertFiles(files);
           }
         }
 

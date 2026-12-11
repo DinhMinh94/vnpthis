@@ -3,6 +3,54 @@ const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
+const crypto = require('crypto');
+
+const smartcaSessions = new Map();
+
+function saveCookiesToJar(jar, res, host) {
+  const sc = res.headers['set-cookie'] || [];
+  for (const c of sc) {
+    const [kv] = c.split(';');
+    const idx = kv.indexOf('=');
+    if (idx > 0) {
+      jar.set(`${host}|${kv.slice(0, idx).trim()}`, kv.slice(idx + 1).trim());
+    }
+  }
+}
+
+function getCookieHeaderFromJar(jar, host) {
+  return Array.from(jar.entries())
+    .filter(([k]) => k.startsWith(`${host}|`))
+    .map(([k, v]) => `${k.split('|')[1]}=${v}`)
+    .join('; ');
+}
+
+async function smartcaHttpRequest(jar, method, url, data, headers = {}) {
+  let cur = url;
+  for (let i = 0; i < 8; i++) {
+    const u = new URL(cur);
+    const res = await axios({
+      method: i === 0 ? method : 'GET',
+      url: cur,
+      data: i === 0 ? data : undefined,
+      maxRedirects: 0,
+      validateStatus: () => true,
+      timeout: 300000,
+      headers: {
+        Cookie: getCookieHeaderFromJar(jar, u.host),
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+        ...headers
+      }
+    });
+    saveCookiesToJar(jar, res, u.host);
+    if (res.status >= 300 && res.status < 400 && res.headers.location) {
+      cur = new URL(res.headers.location, cur).href;
+      continue;
+    }
+    return { url: cur, res };
+  }
+  throw new Error('Quá nhiều lượt chuyển hướng khi kết nối SmartCA.');
+}
 
 const router = express.Router();
 
@@ -544,6 +592,192 @@ router.post('/local-read-xml', (req, res) => {
     res.json({ success: true, xml });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message || 'Không đọc được file XML.' });
+  }
+});
+
+/**
+ * POST /api/xml3176-portal/smartca/login
+ * Đăng nhập SmartCA qua OIDC và lấy danh sách chứng thư số
+ */
+router.post('/smartca/login', async (req, res) => {
+  try {
+    const username = (req.body?.username || '').trim();
+    const password = req.body?.password || '';
+    if (!username || !password) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập tài khoản và mật khẩu SmartCA.' });
+    }
+
+    const jar = new Map();
+    const r1 = await smartcaHttpRequest(jar, 'GET', 'https://smartca.vnpt.vn/sig/signmultiple');
+    const html1 = typeof r1.res.data === 'string' ? r1.res.data : '';
+    const returnUrlMatch = html1.match(/id="ReturnUrl"[^>]*value="([^"]+)"/);
+    const rvtMatch = html1.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/);
+    if (!returnUrlMatch || !rvtMatch) {
+      return res.status(502).json({ success: false, message: 'Không lấy được form đăng nhập SmartCA.' });
+    }
+
+    const returnUrl = returnUrlMatch[1].replace(/&amp;/g, '&');
+    const rvt = rvtMatch[1];
+    const loginOrigin = new URL(r1.url).origin;
+
+    const p1 = new URLSearchParams({
+      ReturnUrl: returnUrl,
+      Username: username,
+      Password: password,
+      button: 'login',
+      __RequestVerificationToken: rvt
+    });
+
+    const r2 = await smartcaHttpRequest(jar, 'POST', r1.url, p1.toString(), {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Origin: loginOrigin,
+      Referer: r1.url
+    });
+
+    const html2 = typeof r2.res.data === 'string' ? r2.res.data : '';
+    if (!html2.includes('/signin-oidc')) {
+      const errMatch = html2.match(/validation-summary-errors[^>]*>[\s\S]*?<li>([^<]+)<\/li>/i);
+      return res.status(401).json({
+        success: false,
+        message: errMatch ? errMatch[1].trim() : 'Sai tài khoản hoặc mật khẩu SmartCA.'
+      });
+    }
+
+    const oidcFields = new URLSearchParams();
+    for (const m of html2.matchAll(/name='([^']+)'[^>]*value='([^']*)'/g)) {
+      oidcFields.append(m[1], m[2].replace(/&amp;/g, '&'));
+    }
+
+    await smartcaHttpRequest(jar, 'POST', 'https://smartca.vnpt.vn/signin-oidc', oidcFields.toString(), {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Origin: loginOrigin,
+      Referer: `${loginOrigin}/`
+    });
+
+    const certResp = await smartcaHttpRequest(jar, 'POST', 'https://smartca.vnpt.vn/sig/getCertificateList', '', {
+      'X-Requested-With': 'XMLHttpRequest',
+      Origin: 'https://smartca.vnpt.vn',
+      Referer: 'https://smartca.vnpt.vn/sig/signmultiple'
+    });
+
+    const certData = certResp.res.data || {};
+    if (certData.code !== 0 || !certData.content?.items) {
+      return res.status(400).json({
+        success: false,
+        message: certData.message || 'Đăng nhập thành công nhưng không lấy được chứng thư số.'
+      });
+    }
+
+    const now = new Date();
+    const certificates = certData.content.items
+      .filter((item) => item.status === 0 && item.validFrom && item.validTo && new Date(item.validFrom) <= now && new Date(item.validTo) >= now)
+      .map((cer) => ({
+        credentialId: cer.id,
+        serialNumber: cer.serial,
+        subject: cer.subject,
+        issuer: cer.issuer,
+        validFrom: cer.validFrom,
+        validTo: cer.validTo,
+        deviceName: cer.device?.deviceName || '-',
+        uid: cer.identity?.uid || username,
+        usingTOTP: Boolean(cer.usingTOTP),
+        totp: cer.totp || ''
+      }));
+
+    const sessionId = crypto.randomBytes(16).toString('hex');
+    smartcaSessions.set(sessionId, { jar, username, createdAt: Date.now() });
+
+    res.json({ success: true, sessionId, username, certificates });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message || 'Lỗi đăng nhập SmartCA.' });
+  }
+});
+
+/**
+ * POST /api/xml3176-portal/smartca/sign
+ * Ký nhiều file XML qua SmartCA (/sig/signWithESeal hoặc /sig/signmutiple) và trả về XML đã ký
+ */
+router.post('/smartca/sign', async (req, res) => {
+  try {
+    const sessionId = req.body?.sessionId || req.headers['x-smartca-session'] || '';
+    const session = smartcaSessions.get(sessionId);
+    if (!session) {
+      return res.status(401).json({ success: false, message: 'Phiên SmartCA đã hết hạn, vui lòng đăng nhập lại.' });
+    }
+
+    const { credentialId, subjectDN, totp, usingTOTP, fixChuky = true, files } = req.body || {};
+    if (!credentialId || !Array.isArray(files) || files.length === 0) {
+      return res.status(400).json({ success: false, message: 'Thiếu chứng thư số hoặc danh sách file XML cần ký.' });
+    }
+
+    const formData = new FormData();
+    const cnMatch = String(subjectDN || '').match(/CN=([^,]+)/i);
+    const signerLabel = `Ký bởi: ${cnMatch ? cnMatch[1].trim() : (subjectDN || '')}`;
+
+    for (const f of files) {
+      const buf = f.contentBase64
+        ? Buffer.from(f.contentBase64, 'base64')
+        : Buffer.from(f.xmlContent || '', 'utf8');
+      formData.append('files', new Blob([buf], { type: 'text/xml' }), f.fileName || 'document.xml');
+      formData.append('lstoptions', 'undefined');
+      formData.append('credentialId', credentialId);
+      formData.append('subjectDN', signerLabel);
+      formData.append('totp', totp || '');
+    }
+
+    const endpoint = usingTOTP
+      ? 'https://smartca.vnpt.vn/sig/signWithESeal'
+      : 'https://smartca.vnpt.vn/sig/signmutiple';
+
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      body: formData,
+      headers: {
+        Cookie: getCookieHeaderFromJar(session.jar, 'smartca.vnpt.vn'),
+        'X-Requested-With': 'XMLHttpRequest',
+        Origin: 'https://smartca.vnpt.vn',
+        Referer: 'https://smartca.vnpt.vn/sig/signmultiple',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36'
+      }
+    });
+
+    const data = await resp.json();
+    const ok = usingTOTP
+      ? data.code === 'signer_esseal_success'
+      : (data.code === '0' || data.code === 'SUCCESS' || data.code === 'WAITING_TO_PACK_SIGNED_DOC');
+
+    if (!ok) {
+      return res.status(400).json({
+        success: false,
+        code: data.code,
+        message: data.msg || data.message || `Ký số thất bại (${data.code || resp.status}).`
+      });
+    }
+
+    const rawItems = Array.isArray(data.content)
+      ? data.content
+      : (Array.isArray(data.transactions) ? data.transactions : []);
+
+    const signedFiles = rawItems.map((item) => {
+      let signedXml = item.signedData ? Buffer.from(item.signedData, 'base64').toString('utf8') : '';
+      if (signedXml && fixChuky) {
+        signedXml = normalizeXmlChukyDonVi(signedXml);
+      }
+      return {
+        fileName: item.fileName,
+        code: item.code,
+        signedXml,
+        signedBase64: signedXml ? Buffer.from(signedXml, 'utf8').toString('base64') : ''
+      };
+    });
+
+    res.json({
+      success: true,
+      tranId: data.tranId || '',
+      files: signedFiles
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message || 'Lỗi khi ký số SmartCA.' });
   }
 });
 

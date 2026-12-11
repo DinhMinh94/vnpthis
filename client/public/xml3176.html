@@ -445,22 +445,32 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="font-semibold text-slate-800">Chuyển thẻ &lt;Signature&gt; vào &lt;CHUKYDONVI&gt; (XML BHXH)</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Chọn cả thư mục để sửa trực tiếp tất cả file XML (không sinh file mới), hoặc kéo thả từng file.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Chọn nhiều file XML hoặc chọn cả thư mục, sau đó bấm nút <b>Sửa</b> để ghi đè trực tiếp (không sinh file mới).</p>
           </div>
-          <button
-            v-if="supportsDirPicker"
-            type="button"
-            @click="convertDirectoryInPlace"
-            :disabled="convertSaving"
-            class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
-          >
-            {{ convertSaving ? 'Đang xử lý thư mục...' : '📂 Chọn thư mục & Sửa trực tiếp' }}
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              @click="pickMultipleXmlFiles"
+              :disabled="convertSaving"
+              class="px-3.5 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
+            >
+              📄 Chọn nhiều file XML
+            </button>
+            <button
+              v-if="supportsDirPicker"
+              type="button"
+              @click="convertDirectoryInPlace"
+              :disabled="convertSaving"
+              class="px-3.5 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
+            >
+              📂 Chọn thư mục
+            </button>
+          </div>
         </div>
 
         <!-- Dropzone -->
         <div
-          @click="$refs.xmlConvertInput.click()"
+          @click="pickMultipleXmlFiles"
           @dragover.prevent="convertDragOver = true"
           @dragleave="convertDragOver = false"
           @drop.prevent="onConvertDrop"
@@ -468,7 +478,7 @@
           class="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition"
         >
           <p class="text-sm font-semibold text-slate-700">Kéo thả các file XML vào đây hoặc bấm để chọn nhiều file</p>
-          <p class="text-xs text-slate-500 mt-1">Hỗ trợ xử lý nhiều file cùng lúc trực tiếp trên trình duyệt</p>
+          <p class="text-xs text-slate-500 mt-1">Sau khi chọn file, bấm nút <b>Sửa</b> bên dưới để chuyển thẻ &lt;Signature&gt; vào &lt;CHUKYDONVI&gt;</p>
           <input
             ref="xmlConvertInput"
             type="file"
@@ -482,28 +492,9 @@
         <!-- Action bar -->
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
           <div class="text-sm text-slate-600">
-            Đã chọn <b>{{ convertResults.length }}</b> file (<b>{{ convertResults.filter(f => f.changed).length }}</b> file cần lưu)
+            Đã chọn <b>{{ convertResults.length }}</b> file
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button
-              v-if="supportsDirPicker"
-              type="button"
-              @click="pickSaveDirectory"
-              :disabled="convertSaving"
-              class="px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-50"
-            >
-              📁 {{ ttSaveDirName ? `Thư mục: ${ttSaveDirName}` : 'Chọn thư mục lưu...' }}
-            </button>
-            <button
-              v-if="supportsDirPicker && ttSaveDirName"
-              type="button"
-              @click="clearSaveDirectory"
-              :disabled="convertSaving"
-              class="px-2 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-500 hover:text-red-600 hover:bg-red-50 disabled:opacity-50"
-              title="Bỏ chọn thư mục"
-            >
-              ✕
-            </button>
             <button
               type="button"
               @click="clearConvertFiles"
@@ -515,10 +506,10 @@
             <button
               type="button"
               @click="saveAllConvertedXml"
-              :disabled="convertResults.filter(f => f.changed).length === 0 || convertSaving"
-              class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+              :disabled="convertResults.length === 0 || convertSaving"
+              class="px-5 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
             >
-              {{ convertSaving ? 'Đang lưu...' : `Tải xuống tất cả (${convertResults.filter(f => f.changed).length} file)` }}
+              {{ convertSaving ? 'Đang sửa...' : `🔧 Sửa (${convertResults.length} file)` }}
             </button>
           </div>
         </div>
@@ -538,10 +529,10 @@
               <div class="flex items-center gap-2">
                 <span class="font-medium text-sm text-slate-900 truncate">{{ item.outputName }}</span>
                 <span
-                  :class="item.changed ? 'bg-emerald-100 text-emerald-800' : (item.status === 'error' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800')"
+                  :class="item.status === 'done' ? 'bg-emerald-100 text-emerald-800' : (item.status === 'error' ? 'bg-red-100 text-red-700' : (item.status === 'skip' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'))"
                   class="px-2 py-0.5 text-xs font-medium rounded-full"
                 >
-                  {{ item.changed ? 'Sẵn sàng lưu' : (item.status === 'error' ? 'Lỗi' : 'Bỏ qua') }}
+                  {{ item.status === 'done' ? 'Đã sửa' : (item.status === 'error' ? 'Lỗi' : (item.status === 'skip' ? 'Bỏ qua' : 'Chờ sửa')) }}
                 </span>
               </div>
               <p class="text-xs text-slate-500 mt-0.5">{{ item.message }}</p>
@@ -622,6 +613,8 @@
         const ttSaveDirHandle = ref(null);
         const ttSaveDirName = ref('');
         const supportsDirPicker = typeof window.showDirectoryPicker === 'function';
+        const supportsFilePicker = typeof window.showOpenFilePicker === 'function';
+        const xmlConvertInput = ref(null);
 
         // Tab 3: Sua CHUKYDONVI
         const convertDragOver = ref(false);
@@ -1133,31 +1126,60 @@
           return `${name.slice(0, dotIdx)}${suffix}${name.slice(dotIdx)}`;
         }
 
-        function reprocessConvertFiles() {
+        async function addConvertEntries(entries) {
           convertError.value = '';
           convertSuccess.value = '';
-          convertResults.value = convertSourceFiles.value.map((src) => {
-            const res = moveSignatureToChukydonvi(src.content);
-            return {
-              outputName: buildConvertedFilename(src.name, '_fixed'),
-              ...res
+          for (const entry of entries) {
+            const existingIdx = convertResults.value.findIndex((f) => f.outputName === entry.name);
+            const item = {
+              outputName: entry.name,
+              handle: entry.handle || null,
+              content: entry.content,
+              changed: false,
+              status: 'pending',
+              message: entry.handle ? 'Sẵn sàng sửa trực tiếp vào file gốc' : 'Sẵn sàng sửa (sẽ tải xuống khi bấm Sửa)'
             };
-          });
+            if (existingIdx >= 0) {
+              convertResults.value[existingIdx] = item;
+            } else {
+              convertResults.value.push(item);
+            }
+          }
+        }
+
+        async function pickMultipleXmlFiles() {
+          convertError.value = '';
+          convertSuccess.value = '';
+          if (supportsFilePicker) {
+            try {
+              const handles = await window.showOpenFilePicker({
+                multiple: true,
+                types: [{ description: 'XML Files', accept: { 'application/xml': ['.xml'], 'text/xml': ['.xml'] } }]
+              });
+              const entries = [];
+              for (const handle of handles) {
+                const file = await handle.getFile();
+                const text = await file.text();
+                entries.push({ name: file.name, handle, content: text });
+              }
+              await addConvertEntries(entries);
+              return;
+            } catch (err) {
+              if (err && err.name === 'AbortError') return;
+            }
+          }
+          if (xmlConvertInput.value) {
+            xmlConvertInput.value.click();
+          }
         }
 
         async function addConvertFiles(fileList) {
-          convertError.value = '';
-          convertSuccess.value = '';
+          const entries = [];
           for (const file of fileList) {
             const text = await file.text();
-            const existingIdx = convertSourceFiles.value.findIndex((f) => f.name === file.name);
-            if (existingIdx >= 0) {
-              convertSourceFiles.value[existingIdx] = { name: file.name, content: text };
-            } else {
-              convertSourceFiles.value.push({ name: file.name, content: text });
-            }
+            entries.push({ name: file.name, handle: null, content: text });
           }
-          reprocessConvertFiles();
+          await addConvertEntries(entries);
         }
 
         function onConvertFilesSelected(e) {
@@ -1213,119 +1235,89 @@
           }
 
           convertSaving.value = true;
-          convertSourceFiles.value = [];
-          convertResults.value = [];
-
-          let totalXml = 0;
-          let updatedCount = 0;
-          let skippedCount = 0;
-          let errorCount = 0;
-          const results = [];
-
           try {
+            const entries = [];
             for await (const entry of dirHandle.values()) {
               if (entry.kind !== 'file' || !entry.name.toLowerCase().endsWith('.xml')) continue;
-              totalXml++;
-              try {
-                const file = await entry.getFile();
-                const text = await file.text();
-                const res = moveSignatureToChukydonvi(text);
-
-                if (res.changed) {
-                  const writable = await entry.createWritable();
-                  await writable.write(new Blob([res.content], { type: 'application/xml;charset=utf-8' }));
-                  await writable.close();
-                  updatedCount++;
-                  results.push({
-                    outputName: entry.name,
-                    changed: true,
-                    status: 'ok',
-                    message: `${res.message} (Đã ghi đè trực tiếp)`,
-                    content: res.content
-                  });
-                } else {
-                  if (res.status === 'error') errorCount++;
-                  else skippedCount++;
-                  results.push({
-                    outputName: entry.name,
-                    changed: false,
-                    status: res.status,
-                    message: res.message,
-                    content: res.content
-                  });
-                }
-              } catch (fileErr) {
-                errorCount++;
-                results.push({
-                  outputName: entry.name,
-                  changed: false,
-                  status: 'error',
-                  message: `Lỗi xử lý file: ${fileErr.message || fileErr}`,
-                  content: ''
-                });
-              }
+              const file = await entry.getFile();
+              const text = await file.text();
+              entries.push({ name: entry.name, handle: entry, content: text });
             }
-
-            convertResults.value = results;
-            if (totalXml === 0) {
+            if (entries.length === 0) {
               convertError.value = `Không tìm thấy file .xml nào trong thư mục "${dirHandle.name}".`;
-            } else {
-              convertSuccess.value = `Hoàn tất sửa trực tiếp trong thư mục "${dirHandle.name}": Đã sửa ${updatedCount}/${totalXml} file XML` +
-                (skippedCount ? `, bỏ qua ${skippedCount} file` : '') +
-                (errorCount ? `, lỗi ${errorCount} file` : '') + '.';
+              return;
             }
+            convertResults.value = [];
+            await addConvertEntries(entries);
           } catch (err) {
-            convertError.value = 'Lỗi khi duyệt thư mục: ' + (err.message || err);
+            convertError.value = 'Lỗi khi đọc thư mục: ' + (err.message || err);
           } finally {
             convertSaving.value = false;
           }
         }
 
         async function saveAllConvertedXml() {
-          const items = convertResults.value.filter((f) => f.changed);
-          if (!items.length) return;
+          if (!convertResults.value.length) return;
           convertError.value = '';
           convertSuccess.value = '';
-
-          let dirHandle = null;
-          if (supportsDirPicker) {
-            dirHandle = ttSaveDirHandle.value;
-            if (!dirHandle) {
-              dirHandle = await pickSaveDirectory();
-              if (!dirHandle) return;
-            } else if (dirHandle.queryPermission) {
-              let perm = await dirHandle.queryPermission({ mode: 'readwrite' });
-              if (perm !== 'granted' && dirHandle.requestPermission) {
-                perm = await dirHandle.requestPermission({ mode: 'readwrite' });
-              }
-              if (perm !== 'granted') {
-                dirHandle = await pickSaveDirectory();
-                if (!dirHandle) return;
-              }
-            }
-          }
-
           convertSaving.value = true;
-          let saved = 0;
+
+          let fixedCount = 0;
+          let skippedCount = 0;
+          let errorCount = 0;
+
           try {
-            for (const item of items) {
-              const blob = new Blob([item.content], { type: 'application/xml;charset=utf-8' });
-              if (dirHandle) {
-                const fileHandle = await dirHandle.getFileHandle(item.outputName, { create: true });
-                const writable = await fileHandle.createWritable();
-                await writable.write(blob);
-                await writable.close();
-              } else {
-                triggerBlobDownload(blob, item.outputName);
-                await new Promise((r) => setTimeout(r, 150));
+            for (const item of convertResults.value) {
+              try {
+                const res = moveSignatureToChukydonvi(item.content);
+                if (res.changed) {
+                  if (item.handle) {
+                    if (item.handle.queryPermission) {
+                      let perm = await item.handle.queryPermission({ mode: 'readwrite' });
+                      if (perm !== 'granted' && item.handle.requestPermission) {
+                        perm = await item.handle.requestPermission({ mode: 'readwrite' });
+                      }
+                      if (perm !== 'granted') {
+                        throw new Error('Không có quyền ghi file.');
+                      }
+                    }
+                    const writable = await item.handle.createWritable();
+                    await writable.write(new Blob([res.content], { type: 'application/xml;charset=utf-8' }));
+                    await writable.close();
+                    item.message = `${res.message} (Đã ghi đè trực tiếp)`;
+                  } else {
+                    const blob = new Blob([res.content], { type: 'application/xml;charset=utf-8' });
+                    triggerBlobDownload(blob, item.outputName);
+                    await new Promise((r) => setTimeout(r, 150));
+                    item.message = `${res.message} (Đã tải xuống)`;
+                  }
+                  item.content = res.content;
+                  item.changed = true;
+                  item.status = 'done';
+                  fixedCount++;
+                } else {
+                  item.changed = false;
+                  item.status = res.status === 'error' ? 'error' : 'skip';
+                  item.message = res.message;
+                  if (item.status === 'error') errorCount++;
+                  else skippedCount++;
+                }
+              } catch (fileErr) {
+                item.status = 'error';
+                item.message = `Lỗi: ${fileErr.message || fileErr}`;
+                errorCount++;
               }
-              saved++;
             }
-            convertSuccess.value = dirHandle
-              ? `Đã lưu ${saved}/${items.length} file XML vào thư mục "${dirHandle.name}".`
-              : `Đã tải xuống ${saved}/${items.length} file XML.`;
-          } catch (err) {
-            convertError.value = err.message || 'Lỗi khi lưu file XML.';
+
+            if (fixedCount > 0) {
+              convertSuccess.value = `Đã sửa thành công ${fixedCount}/${convertResults.value.length} file XML!` +
+                (skippedCount ? ` (Bỏ qua ${skippedCount} file)` : '') +
+                (errorCount ? ` (Lỗi ${errorCount} file)` : '');
+            } else {
+              convertSuccess.value = `Đã kiểm tra ${convertResults.value.length} file: không có file nào cần sửa thêm` +
+                (skippedCount ? ` (${skippedCount} file đã đúng chuẩn hoặc không có <Signature>)` : '') +
+                (errorCount ? ` (${errorCount} file lỗi)` : '') + '.';
+            }
           } finally {
             convertSaving.value = false;
           }
@@ -1394,6 +1386,8 @@
           convertSaving,
           convertError,
           convertSuccess,
+          xmlConvertInput,
+          pickMultipleXmlFiles,
           onConvertFilesSelected,
           onConvertDrop,
           clearConvertFiles,

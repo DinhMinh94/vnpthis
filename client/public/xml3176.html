@@ -100,7 +100,7 @@
         :class="activeTab === 'convert' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-600 hover:text-slate-900'"
         class="px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 transition"
       >
-        Chuyển đổi &amp; Tách XML
+        Sửa CHUKYDONVI
       </button>
     </div>
 
@@ -439,26 +439,14 @@
       </div>
     </div>
 
-    <!-- TAB 3: CHUYEN DOI & TACH XML -->
+    <!-- TAB 3: SUA CHUKYDONVI -->
     <div v-show="activeTab === 'convert'" class="space-y-4">
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="font-semibold text-slate-800">Chuyển thẻ &lt;Signature&gt; vào &lt;CHUKYDONVI&gt; &amp; Tách hồ sơ XML</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Chuẩn hóa cấu trúc XML BHXH (loại bỏ thẻ <code>&lt;HOSO nil/&gt;</code>, sửa <code>Signature</code>/<code>SignatureProperty</code>) và hỗ trợ tách file nhiều hồ sơ.</p>
+            <h2 class="font-semibold text-slate-800">Chuyển thẻ &lt;Signature&gt; vào &lt;CHUKYDONVI&gt; (XML BHXH)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Kéo thả hoặc chọn nhiều file XML để tự động đưa thẻ <code>&lt;Signature&gt;</code> vào trong <code>&lt;CHUKYDONVI&gt;</code>, chuẩn hóa <code>SignatureProperty</code> và loại bỏ thẻ <code>&lt;HOSO nil/&gt;</code>.</p>
           </div>
-        </div>
-
-        <!-- Options -->
-        <div class="flex flex-wrap items-center gap-6 p-3 rounded-lg bg-slate-50 border border-slate-200">
-          <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-            <input type="checkbox" v-model="convertSplitHoso" @change="reprocessConvertFiles" class="rounded text-blue-600" />
-            <span>Tách từng <code>&lt;HOSO&gt;</code> thành file riêng (<code>SOLUONGHOSO = 1</code>)</span>
-          </label>
-          <label v-if="convertSplitHoso" class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-            <input type="checkbox" v-model="convertClearSigWhenSplit" @change="reprocessConvertFiles" class="rounded text-blue-600" />
-            <span>Xóa chữ ký cũ khi tách (để ký lại, tránh lỗi 125)</span>
-          </label>
         </div>
 
         <!-- Dropzone -->
@@ -471,7 +459,7 @@
           class="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition"
         >
           <p class="text-sm font-semibold text-slate-700">Kéo thả các file XML vào đây hoặc bấm để chọn nhiều file</p>
-          <p class="text-xs text-slate-500 mt-1">Xử lý trực tiếp trên trình duyệt — hỗ trợ chọn thư mục lưu hàng loạt</p>
+          <p class="text-xs text-slate-500 mt-1">Hỗ trợ xử lý nhiều file cùng lúc trực tiếp trên trình duyệt</p>
           <input
             ref="xmlConvertInput"
             type="file"
@@ -485,7 +473,7 @@
         <!-- Action bar -->
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
           <div class="text-sm text-slate-600">
-            Đã nạp <b>{{ convertSourceFiles.length }}</b> file nguồn → <b>{{ convertResults.length }}</b> file đầu ra
+            Đã chọn <b>{{ convertResults.length }}</b> file (<b>{{ convertResults.filter(f => f.changed).length }}</b> file cần lưu)
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button
@@ -510,7 +498,7 @@
             <button
               type="button"
               @click="clearConvertFiles"
-              :disabled="convertSourceFiles.length === 0 || convertSaving"
+              :disabled="convertResults.length === 0 || convertSaving"
               class="px-3 py-2 text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-50"
             >
               Xóa danh sách
@@ -521,7 +509,7 @@
               :disabled="convertResults.filter(f => f.changed).length === 0 || convertSaving"
               class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
             >
-              {{ convertSaving ? 'Đang lưu...' : `Lưu tất cả (${convertResults.filter(f => f.changed).length} file)` }}
+              {{ convertSaving ? 'Đang lưu...' : `Tải xuống tất cả (${convertResults.filter(f => f.changed).length} file)` }}
             </button>
           </div>
         </div>
@@ -626,9 +614,7 @@
         const ttSaveDirName = ref('');
         const supportsDirPicker = typeof window.showDirectoryPicker === 'function';
 
-        // Tab 3: Chuyen doi & Tach XML
-        const convertSplitHoso = ref(false);
-        const convertClearSigWhenSplit = ref(true);
+        // Tab 3: Sua CHUKYDONVI
         const convertDragOver = ref(false);
         const convertSourceFiles = ref([]);
         const convertResults = ref([]);
@@ -1053,13 +1039,6 @@
             .replace(/(<(?:[a-zA-Z0-9_-]+:)?SignatureProperty\b[^>]*?)\s+Target="[^"]*"/, '$1');
         }
 
-        function clearSignatureForResign(xmlContent) {
-          let cleaned = xmlContent.replace(/<HOSO\b[^>]*\/>\s*/g, '');
-          cleaned = cleaned.replace(/<((?:[a-zA-Z0-9_-]+:)?)Signature\b[^>]*>[\s\S]*?<\/\1Signature>\s*/g, '');
-          cleaned = cleaned.replace(/<CHUKYDONVI\b([^>]*)>[\s\S]*?<\/CHUKYDONVI>/g, '<CHUKYDONVI$1 />');
-          return cleaned;
-        }
-
         function moveSignatureToChukydonvi(xmlContent) {
           const sigRegex = /<((?:[a-zA-Z0-9_-]+:)?)Signature\b[^>]*>[\s\S]*?<\/\1Signature>/;
           const chukySelfClosingRegex = /<CHUKYDONVI\b([^>]*)\/>/;
@@ -1139,22 +1118,6 @@
           };
         }
 
-        function splitXmlByHoso(xmlContent) {
-          const dsMatch = xmlContent.match(/(<DANHSACHHOSO\b[^>]*>)([\s\S]*?)(<\/DANHSACHHOSO>)/);
-          if (!dsMatch) return [];
-          const cleanInner = dsMatch[2].replace(/<HOSO\b[^>]*\/>\s*/g, '');
-          const hosoMatches = cleanInner.match(/<HOSO\b[^>]*>[\s\S]*?<\/HOSO>/g);
-          if (!hosoMatches || hosoMatches.length === 0) return [];
-
-          const innerStart = dsMatch.index + dsMatch[1].length;
-          const innerEnd = innerStart + dsMatch[2].length;
-          let prefix = xmlContent.slice(0, innerStart);
-          prefix = prefix.replace(/<SOLUONGHOSO>\s*\d+\s*<\/SOLUONGHOSO>/, '<SOLUONGHOSO>1</SOLUONGHOSO>');
-          const suffix = xmlContent.slice(innerEnd);
-
-          return hosoMatches.map((hoso) => prefix + hoso + suffix);
-        }
-
         function buildConvertedFilename(name, suffix = '_fixed') {
           const dotIdx = name.lastIndexOf('.');
           if (dotIdx === -1) return `${name}${suffix}.xml`;
@@ -1164,43 +1127,13 @@
         function reprocessConvertFiles() {
           convertError.value = '';
           convertSuccess.value = '';
-          const out = [];
-          for (const src of convertSourceFiles.value) {
-            if (convertSplitHoso.value) {
-              const prepared = convertClearSigWhenSplit.value
-                ? clearSignatureForResign(src.content)
-                : moveSignatureToChukydonvi(src.content).content;
-              const parts = splitXmlByHoso(prepared);
-              if (parts.length === 0) {
-                out.push({
-                  outputName: src.name,
-                  changed: false,
-                  status: 'error',
-                  message: 'Không tìm thấy thẻ <HOSO> hợp lệ trong <DANHSACHHOSO>.',
-                  content: src.content
-                });
-              } else {
-                const padLen = Math.max(2, String(parts.length).length);
-                parts.forEach((partContent, idx) => {
-                  const seq = String(idx + 1).padStart(padLen, '0');
-                  out.push({
-                    outputName: buildConvertedFilename(src.name, `_${seq}`),
-                    changed: true,
-                    status: 'ok',
-                    message: `Hồ sơ ${idx + 1}/${parts.length} từ "${src.name}" (SOLUONGHOSO = 1).`,
-                    content: partContent
-                  });
-                });
-              }
-            } else {
-              const res = moveSignatureToChukydonvi(src.content);
-              out.push({
-                outputName: buildConvertedFilename(src.name, '_fixed'),
-                ...res
-              });
-            }
-          }
-          convertResults.value = out;
+          convertResults.value = convertSourceFiles.value.map((src) => {
+            const res = moveSignatureToChukydonvi(src.content);
+            return {
+              outputName: buildConvertedFilename(src.name, '_fixed'),
+              ...res
+            };
+          });
         }
 
         async function addConvertFiles(fileList) {
@@ -1360,15 +1293,12 @@
           downloadPreviewXml,
           formatMoney,
           formatDateTime,
-          convertSplitHoso,
-          convertClearSigWhenSplit,
           convertDragOver,
           convertSourceFiles,
           convertResults,
           convertSaving,
           convertError,
           convertSuccess,
-          reprocessConvertFiles,
           onConvertFilesSelected,
           onConvertDrop,
           clearConvertFiles,

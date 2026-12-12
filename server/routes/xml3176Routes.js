@@ -781,4 +781,137 @@ router.post('/smartca/sign', async (req, res) => {
   }
 });
 
+/**
+ * POST /api/xml3176-portal/bhxh/login
+ * Đăng nhập cổng BHXH (/api/token/take) với mật khẩu MD5
+ */
+router.post('/bhxh/login', async (req, res) => {
+  try {
+    const domain = (req.body?.domain || 'https://egw.baohiemxahoi.gov.vn/api').trim().replace(/\/+$/, '');
+    const username = (req.body?.username || '').trim();
+    const password = req.body?.password || '';
+    if (!username || !password) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập tài khoản và mật khẩu cổng BHXH.' });
+    }
+
+    const passwordHash = crypto.createHash('md5').update(password).digest('hex').toUpperCase();
+    const response = await axios.post(
+      `${domain}/token/take`,
+      { username, password: passwordHash },
+      { headers: { 'Content-Type': 'application/json' }, timeout: 20000, validateStatus: () => true }
+    );
+
+    const data = response.data || {};
+    if (String(data.maKetQua) !== '200' || !data.APIKey?.access_token) {
+      return res.status(401).json({
+        success: false,
+        maKetQua: data.maKetQua,
+        message: data.thongDiep || data.message || `Đăng nhập BHXH thất bại (Mã: ${data.maKetQua || response.status}).`
+      });
+    }
+
+    res.json({
+      success: true,
+      username,
+      passwordHash,
+      accessToken: data.APIKey.access_token,
+      idToken: data.APIKey.id_token,
+      expiresIn: data.APIKey.expires_in
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message || 'Lỗi kết nối cổng BHXH.' });
+  }
+});
+
+/**
+ * POST /api/xml3176-portal/bhxh/send
+ * Gửi danh sách file XML lên cổng BHXH (qd130/guiHoSoXmlQD3176 hoặc guiHoSoXmlQD4750)
+ */
+router.post('/bhxh/send', async (req, res) => {
+  try {
+    const {
+      domain = 'https://egw.baohiemxahoi.gov.vn/api',
+      endpoint = 'qd130/guiHoSoXmlQD3176',
+      accessToken,
+      idToken,
+      passwordHash,
+      username,
+      loaiHoSo = '0',
+      maTinh = '',
+      maCSKCB = '',
+      files = []
+    } = req.body || {};
+
+    if (!accessToken || !idToken || !username || !Array.isArray(files) || files.length === 0) {
+      return res.status(400).json({ success: false, message: 'Thiếu token đăng nhập BHXH hoặc danh sách file XML.' });
+    }
+
+    const cleanDomain = String(domain).trim().replace(/\/+$/, '');
+    const cleanEndpoint = String(endpoint).trim().replace(/^\/+/, '');
+    const targetUrl = `${cleanDomain}/${cleanEndpoint}`;
+
+    const results = [];
+    let successCount = 0;
+    let errorCount = 0;
+
+    for (const f of files) {
+      const fileName = f.fileName || 'hoso.xml';
+      const xmlText = f.xmlContent || '';
+      const macskcbMatch = xmlText.match(/<MACSKCB>\s*([^<\s]+)\s*<\/MACSKCB>/i);
+      const rowCskcb = (maCSKCB || (macskcbMatch ? macskcbMatch[1] : '') || username.slice(0, 5)).trim();
+      const rowTinh = (maTinh || rowCskcb.slice(0, 2)).trim();
+      const fileHSBase64 = Buffer.from(xmlText, 'utf8').toString('base64');
+
+      try {
+        const bodyParams = new URLSearchParams({
+          username,
+          loaiHoSo: String(loaiHoSo || '0'),
+          maTinh: rowTinh,
+          maCSKCB: rowCskcb,
+          fileHSBase64
+        });
+
+        const resp = await axios.post(targetUrl, bodyParams.toString(), {
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            accessToken,
+            tokenId: idToken,
+            passwordHash: passwordHash || ''
+          },
+          timeout: 60000,
+          validateStatus: () => true
+        });
+
+        const data = resp.data || {};
+        const ok = String(data.maKetQua) === '200';
+        if (ok) successCount++;
+        else errorCount++;
+
+        results.push({
+          fileName,
+          success: ok,
+          maKetQua: data.maKetQua ?? resp.status,
+          maGiaoDich: data.maGiaoDich || '',
+          thoiGianTiepNhan: data.thoiGianTiepNhan || '',
+          thongDiep: data.thongDiep || data.message || (ok ? 'Gửi thành công' : `HTTP ${resp.status}`)
+        });
+      } catch (err) {
+        errorCount++;
+        results.push({
+          fileName,
+          success: false,
+          maKetQua: 'ERR',
+          maGiaoDich: '',
+          thoiGianTiepNhan: '',
+          thongDiep: err.message || 'Lỗi gửi file lên cổng BHXH.'
+        });
+      }
+    }
+
+    res.json({ success: errorCount === 0, successCount, errorCount, results });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message || 'Lỗi gửi hồ sơ lên cổng BHXH.' });
+  }
+});
+
 module.exports = router;

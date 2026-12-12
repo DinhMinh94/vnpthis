@@ -5,6 +5,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -129,6 +130,26 @@ namespace EhisXml3176Tool
         private DataGridView dgvSmartCaFiles;
         private List<SmartCaCert> smartCaCerts = new List<SmartCaCert>();
         private List<FixFileItem> smartCaItems = new List<FixFileItem>();
+
+        // Tab 4: Gui cong BHXH
+        private ComboBox cboBhxhDomain;
+        private ComboBox cboBhxhEndpoint;
+        private TextBox txtBhxhUser;
+        private TextBox txtBhxhPass;
+        private TextBox txtBhxhMaTinh;
+        private TextBox txtBhxhMaCSKCB;
+        private TextBox txtBhxhLoaiHoSo;
+        private Button btnBhxhLogin;
+        private Label lblBhxhAuthStatus;
+        private Button btnBhxhPickFiles;
+        private Button btnBhxhClearFiles;
+        private Button btnBhxhSend;
+        private Label lblBhxhSendStatus;
+        private DataGridView dgvBhxhFiles;
+        private List<FixFileItem> bhxhItems = new List<FixFileItem>();
+        private string bhxhAccessToken = "";
+        private string bhxhIdToken = "";
+        private string bhxhPasswordHash = "";
 
         public MainForm()
         {
@@ -534,9 +555,131 @@ namespace EhisXml3176Tool
             tab3.Controls.Add(dgvSmartCaFiles);
             tab3.Controls.Add(scaTop);
 
+            // === TAB 4: GUI CONG BHXH ===
+            var tab4 = new TabPage("Gửi cổng BHXH (egw.baohiemxahoi.gov.vn)") { BackColor = Color.FromArgb(248, 250, 252), Padding = new Padding(10) };
+
+            var bhxhTop = new Panel { Dock = DockStyle.Top, Height = 160, BackColor = Color.White, Padding = new Padding(12) };
+            var lblBDom = new Label { Text = "Cổng BHXH:", Location = new Point(12, 14), AutoSize = true };
+            cboBhxhDomain = new ComboBox { Location = new Point(92, 11), Width = 240, DropDownStyle = ComboBoxStyle.DropDownList };
+            cboBhxhDomain.Items.AddRange(new object[] { "https://egw.baohiemxahoi.gov.vn/api", "https://daotaoegw.baohiemxahoi.gov.vn/api" });
+            cboBhxhDomain.SelectedIndex = 0;
+
+            var lblBEp = new Label { Text = "API:", Location = new Point(342, 14), AutoSize = true };
+            cboBhxhEndpoint = new ComboBox { Location = new Point(372, 11), Width = 195, DropDownStyle = ComboBoxStyle.DropDownList };
+            cboBhxhEndpoint.Items.AddRange(new object[] { "qd130/guiHoSoXmlQD3176", "qd130/guiHoSoXmlQD4750" });
+            cboBhxhEndpoint.SelectedIndex = 0;
+
+            var lblBU = new Label { Text = "Tài khoản:", Location = new Point(578, 14), AutoSize = true };
+            txtBhxhUser = new TextBox { Location = new Point(646, 11), Width = 115 };
+            var lblBP = new Label { Text = "Mật khẩu:", Location = new Point(770, 14), AutoSize = true };
+            txtBhxhPass = new TextBox { Location = new Point(834, 11), Width = 115, UseSystemPasswordChar = true };
+
+            btnBhxhLogin = new Button
+            {
+                Text = "Lấy Token",
+                Location = new Point(958, 9),
+                Size = new Size(100, 28),
+                BackColor = Color.FromArgb(37, 99, 235),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnBhxhLogin.FlatAppearance.BorderSize = 0;
+            btnBhxhLogin.Click += async (s, e) => await LoginBhxhAsync();
+
+            var lblBTinh = new Label { Text = "Mã tỉnh:", Location = new Point(12, 50), AutoSize = true };
+            txtBhxhMaTinh = new TextBox { Location = new Point(92, 47), Width = 70 };
+            var lblBCskcb = new Label { Text = "Mã CSKCB:", Location = new Point(174, 50), AutoSize = true };
+            txtBhxhMaCSKCB = new TextBox { Location = new Point(248, 47), Width = 95 };
+            var lblBLoai = new Label { Text = "Loại HS:", Location = new Point(354, 50), AutoSize = true };
+            txtBhxhLoaiHoSo = new TextBox { Text = "0", Location = new Point(410, 47), Width = 45 };
+
+            lblBhxhAuthStatus = new Label
+            {
+                Text = "Chưa lấy token BHXH",
+                Location = new Point(470, 50),
+                AutoSize = true,
+                ForeColor = Color.FromArgb(100, 116, 139)
+            };
+
+            btnBhxhPickFiles = new Button
+            {
+                Text = "Chọn nhiều file XML...",
+                Location = new Point(12, 100),
+                Size = new Size(175, 32),
+                BackColor = Color.FromArgb(37, 99, 235),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnBhxhPickFiles.FlatAppearance.BorderSize = 0;
+            btnBhxhPickFiles.Click += (s, e) => PickBhxhFiles();
+
+            btnBhxhClearFiles = new Button
+            {
+                Text = "Xóa danh sách",
+                Location = new Point(197, 100),
+                Size = new Size(120, 32),
+                BackColor = Color.FromArgb(226, 232, 240),
+                ForeColor = Color.FromArgb(15, 23, 42),
+                FlatStyle = FlatStyle.Flat
+            };
+            btnBhxhClearFiles.FlatAppearance.BorderSize = 0;
+            btnBhxhClearFiles.Click += (s, e) =>
+            {
+                bhxhItems.Clear();
+                RefreshBhxhGrid();
+                lblBhxhSendStatus.Text = "Chưa chọn file nào.";
+            };
+
+            btnBhxhSend = new Button
+            {
+                Text = "Gửi cổng BHXH",
+                Location = new Point(327, 100),
+                Size = new Size(160, 32),
+                BackColor = Color.FromArgb(5, 150, 105),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnBhxhSend.FlatAppearance.BorderSize = 0;
+            btnBhxhSend.Click += async (s, e) => await SendBhxhFilesAsync();
+
+            lblBhxhSendStatus = new Label
+            {
+                Text = "Chưa chọn file nào.",
+                Location = new Point(500, 108),
+                AutoSize = true,
+                ForeColor = Color.FromArgb(15, 23, 42)
+            };
+
+            bhxhTop.Controls.AddRange(new Control[]
+            {
+                lblBDom, cboBhxhDomain, lblBEp, cboBhxhEndpoint, lblBU, txtBhxhUser, lblBP, txtBhxhPass, btnBhxhLogin,
+                lblBTinh, txtBhxhMaTinh, lblBCskcb, txtBhxhMaCSKCB, lblBLoai, txtBhxhLoaiHoSo, lblBhxhAuthStatus,
+                btnBhxhPickFiles, btnBhxhClearFiles, btnBhxhSend, lblBhxhSendStatus
+            });
+
+            dgvBhxhFiles = new DataGridView
+            {
+                Dock = DockStyle.Fill,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                ReadOnly = true,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                BackgroundColor = Color.White,
+                RowHeadersVisible = false
+            };
+            dgvBhxhFiles.Columns.Add("Name", "Tên file");
+            dgvBhxhFiles.Columns.Add("Status", "Trạng thái");
+            dgvBhxhFiles.Columns.Add("Message", "Thông điệp / Mã GD");
+            dgvBhxhFiles.Columns.Add("Path", "Đường dẫn");
+
+            tab4.Controls.Add(dgvBhxhFiles);
+            tab4.Controls.Add(bhxhTop);
+
             tabs.TabPages.Add(tab1);
             tabs.TabPages.Add(tab2);
             tabs.TabPages.Add(tab3);
+            tabs.TabPages.Add(tab4);
 
             Controls.Add(tabs);
             Controls.Add(authPanel);
@@ -1456,6 +1599,213 @@ namespace EhisXml3176Tool
             finally
             {
                 btnSmartCaSign.Enabled = true;
+            }
+        }
+
+        private static string ComputeMd5Upper(string input)
+        {
+            using (var md5 = MD5.Create())
+            {
+                byte[] hash = md5.ComputeHash(Encoding.UTF8.GetBytes(input ?? ""));
+                var sb = new StringBuilder(hash.Length * 2);
+                foreach (byte b in hash) sb.Append(b.ToString("X2"));
+                return sb.ToString();
+            }
+        }
+
+        private async Task LoginBhxhAsync()
+        {
+            string domain = Convert.ToString(cboBhxhDomain.SelectedItem ?? "https://egw.baohiemxahoi.gov.vn/api").TrimEnd('/');
+            string user = txtBhxhUser.Text.Trim();
+            string pass = txtBhxhPass.Text;
+            if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass))
+            {
+                MessageBox.Show("Vui lòng nhập tài khoản và mật khẩu cổng BHXH.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            btnBhxhLogin.Enabled = false;
+            lblBhxhAuthStatus.Text = "Đang lấy token BHXH...";
+            lblBhxhAuthStatus.ForeColor = Color.FromArgb(37, 99, 235);
+            try
+            {
+                string pwHash = ComputeMd5Upper(pass);
+                string payload = json.Serialize(new Dictionary<string, string> { { "username", user }, { "password", pwHash } });
+                var resp = await http.PostAsync(domain + "/token/take", new StringContent(payload, Encoding.UTF8, "application/json"));
+                string body = await resp.Content.ReadAsStringAsync();
+                if (string.IsNullOrWhiteSpace(body) || !body.TrimStart().StartsWith("{"))
+                {
+                    lblBhxhAuthStatus.Text = "Cổng BHXH trả về HTTP " + (int)resp.StatusCode;
+                    lblBhxhAuthStatus.ForeColor = Color.Crimson;
+                    return;
+                }
+                var data = json.Deserialize<Dictionary<string, object>>(body);
+                string mkq = GetStr(data, "maKetQua");
+                var apiKey = data.ContainsKey("APIKey") ? data["APIKey"] as Dictionary<string, object> : null;
+                if (mkq != "200" || apiKey == null)
+                {
+                    string err = GetStr(data, "thongDiep");
+                    lblBhxhAuthStatus.Text = "Đăng nhập thất bại (" + mkq + "): " + err;
+                    lblBhxhAuthStatus.ForeColor = Color.Crimson;
+                    MessageBox.Show("Đăng nhập BHXH thất bại (Mã " + mkq + "):\n" + err, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                bhxhAccessToken = GetStr(apiKey, "access_token");
+                bhxhIdToken = GetStr(apiKey, "id_token");
+                bhxhPasswordHash = pwHash;
+                lblBhxhAuthStatus.Text = "Đã kết nối BHXH (" + user + ")";
+                lblBhxhAuthStatus.ForeColor = Color.FromArgb(5, 150, 105);
+            }
+            catch (Exception ex)
+            {
+                lblBhxhAuthStatus.Text = "Lỗi: " + ex.Message;
+                lblBhxhAuthStatus.ForeColor = Color.Crimson;
+            }
+            finally
+            {
+                btnBhxhLogin.Enabled = true;
+            }
+        }
+
+        private void PickBhxhFiles()
+        {
+            using (var ofd = new OpenFileDialog())
+            {
+                ofd.Title = "Chọn nhiều file XML để gửi lên cổng BHXH";
+                ofd.Filter = "XML files (*.xml)|*.xml|All files (*.*)|*.*";
+                ofd.Multiselect = true;
+                if (ofd.ShowDialog() != DialogResult.OK) return;
+
+                foreach (string filePath in ofd.FileNames)
+                {
+                    bool exists = false;
+                    foreach (var it in bhxhItems)
+                    {
+                        if (string.Equals(it.FullPath, filePath, StringComparison.OrdinalIgnoreCase)) { exists = true; break; }
+                    }
+                    if (!exists)
+                    {
+                        bhxhItems.Add(new FixFileItem
+                        {
+                            Name = Path.GetFileName(filePath),
+                            FullPath = filePath,
+                            Status = "Chờ gửi",
+                            Message = "Sẵn sàng đẩy lên cổng BHXH"
+                        });
+                    }
+                }
+                RefreshBhxhGrid();
+                lblBhxhSendStatus.Text = "Đã chọn " + bhxhItems.Count + " file.";
+            }
+        }
+
+        private void RefreshBhxhGrid()
+        {
+            dgvBhxhFiles.Rows.Clear();
+            foreach (var item in bhxhItems)
+            {
+                dgvBhxhFiles.Rows.Add(item.Name, item.Status, item.Message, item.FullPath);
+            }
+        }
+
+        private async Task SendBhxhFilesAsync()
+        {
+            if (string.IsNullOrEmpty(bhxhAccessToken))
+            {
+                MessageBox.Show("Vui lòng bấm 'Lấy Token' cổng BHXH trước.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (bhxhItems.Count == 0)
+            {
+                MessageBox.Show("Vui lòng chọn ít nhất 1 file XML cần gửi.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string domain = Convert.ToString(cboBhxhDomain.SelectedItem ?? "https://egw.baohiemxahoi.gov.vn/api").TrimEnd('/');
+            string endpoint = Convert.ToString(cboBhxhEndpoint.SelectedItem ?? "qd130/guiHoSoXmlQD3176").TrimStart('/');
+            string targetUrl = domain + "/" + endpoint;
+            string user = txtBhxhUser.Text.Trim();
+            string loaiHoSo = string.IsNullOrWhiteSpace(txtBhxhLoaiHoSo.Text) ? "0" : txtBhxhLoaiHoSo.Text.Trim();
+
+            btnBhxhSend.Enabled = false;
+            int okCount = 0;
+            int errCount = 0;
+
+            try
+            {
+                for (int i = 0; i < bhxhItems.Count; i++)
+                {
+                    var item = bhxhItems[i];
+                    lblBhxhSendStatus.Text = string.Format("Đang gửi {0}/{1}...", i + 1, bhxhItems.Count);
+                    try
+                    {
+                        string xmlText = File.ReadAllText(item.FullPath, Encoding.UTF8);
+                        var mCskcb = Regex.Match(xmlText, @"<MACSKCB>\s*([^<\s]+)\s*<\/MACSKCB>", RegexOptions.IgnoreCase);
+                        string cskcb = !string.IsNullOrWhiteSpace(txtBhxhMaCSKCB.Text)
+                            ? txtBhxhMaCSKCB.Text.Trim()
+                            : (mCskcb.Success ? mCskcb.Groups[1].Value.Trim() : (user.Length >= 5 ? user.Substring(0, 5) : user));
+                        string tinh = !string.IsNullOrWhiteSpace(txtBhxhMaTinh.Text)
+                            ? txtBhxhMaTinh.Text.Trim()
+                            : (cskcb.Length >= 2 ? cskcb.Substring(0, 2) : "");
+                        string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(xmlText));
+
+                        var req = new HttpRequestMessage(HttpMethod.Post, targetUrl);
+                        req.Headers.TryAddWithoutValidation("accessToken", bhxhAccessToken);
+                        req.Headers.TryAddWithoutValidation("tokenId", bhxhIdToken);
+                        req.Headers.TryAddWithoutValidation("passwordHash", bhxhPasswordHash);
+                        req.Content = new FormUrlEncodedContent(new[]
+                        {
+                            new KeyValuePair<string, string>("username", user),
+                            new KeyValuePair<string, string>("loaiHoSo", loaiHoSo),
+                            new KeyValuePair<string, string>("maTinh", tinh),
+                            new KeyValuePair<string, string>("maCSKCB", cskcb),
+                            new KeyValuePair<string, string>("fileHSBase64", b64)
+                        });
+
+                        var resp = await http.SendAsync(req);
+                        string body = await resp.Content.ReadAsStringAsync();
+                        if (string.IsNullOrWhiteSpace(body) || !body.TrimStart().StartsWith("{"))
+                        {
+                            item.Status = "Lỗi (" + (int)resp.StatusCode + ")";
+                            item.Message = "Phản hồi không phải JSON";
+                            errCount++;
+                            continue;
+                        }
+
+                        var resObj = json.Deserialize<Dictionary<string, object>>(body);
+                        string mkq = GetStr(resObj, "maKetQua");
+                        string mgd = GetStr(resObj, "maGiaoDich");
+                        string msg = GetStr(resObj, "thongDiep");
+                        if (mkq == "200")
+                        {
+                            item.Status = "Thành công (200)";
+                            item.Message = (string.IsNullOrEmpty(mgd) ? "" : "Mã GD: " + mgd + " | ") + (string.IsNullOrEmpty(msg) ? "Đã tiếp nhận" : msg);
+                            okCount++;
+                        }
+                        else
+                        {
+                            item.Status = "Lỗi (" + mkq + ")";
+                            item.Message = string.IsNullOrEmpty(msg) ? body : msg;
+                            errCount++;
+                        }
+                    }
+                    catch (Exception fex)
+                    {
+                        item.Status = "Lỗi";
+                        item.Message = fex.Message;
+                        errCount++;
+                    }
+                }
+
+                RefreshBhxhGrid();
+                string summary = string.Format("Hoàn tất đẩy cổng BHXH: {0} thành công, {1} lỗi (tổng {2} file).", okCount, errCount, bhxhItems.Count);
+                lblBhxhSendStatus.Text = summary;
+                MessageBox.Show(summary, errCount > 0 ? "Kết quả đẩy cổng (có lỗi)" : "Đẩy cổng BHXH thành công", MessageBoxButtons.OK, errCount > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+            }
+            finally
+            {
+                btnBhxhSend.Enabled = true;
             }
         }
     }

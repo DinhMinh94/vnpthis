@@ -112,6 +112,13 @@
       >
         🔐 Ký số SmartCA
       </button>
+      <button
+        @click="activeTab = 'bhxh'"
+        :class="activeTab === 'bhxh' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-600 hover:text-slate-900'"
+        class="px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 transition"
+      >
+        📤 Gửi cổng BHXH
+      </button>
     </div>
 
     <!-- TAB 1: THANH TOAN KHAM BENH -->
@@ -702,6 +709,131 @@
       </div>
     </div>
 
+    <!-- TAB 5: GUI CONG BHXH -->
+    <div v-show="activeTab === 'bhxh'" class="space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-semibold text-slate-800">Kết nối &amp; Gửi XML lên Cổng Giám định BHXH</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Đăng nhập tài khoản cổng BHXH (tự mã hóa mật khẩu MD5 lấy token), chọn nhiều file XML và đẩy thẳng lên cổng.</p>
+          </div>
+          <span v-if="bhxhAccessToken" class="px-2.5 py-1 text-xs font-medium rounded-full bg-emerald-100 text-emerald-800">
+            Đã kết nối BHXH ({{ bhxhUsername }})
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div class="md:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Cổng BHXH</label>
+            <select v-model="bhxhDomain" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="https://egw.baohiemxahoi.gov.vn/api">Chính thức (egw.baohiemxahoi.gov.vn)</option>
+              <option value="https://daotaoegw.baohiemxahoi.gov.vn/api">Đào tạo (daotaoegw.baohiemxahoi.gov.vn)</option>
+            </select>
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">API gửi hồ sơ</label>
+            <select v-model="bhxhEndpoint" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="qd130/guiHoSoXmlQD3176">qd130/guiHoSoXmlQD3176</option>
+              <option value="qd130/guiHoSoXmlQD4750">qd130/guiHoSoXmlQD4750</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Tài khoản BHXH</label>
+            <input v-model="bhxhUsername" type="text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" placeholder="VD: 11010_BV" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Mật khẩu BHXH</label>
+            <input v-model="bhxhPassword" @keyup.enter="loginBhxh" type="password" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" placeholder="Mật khẩu" />
+          </div>
+          <div class="md:col-span-2 flex gap-2">
+            <button @click="loginBhxh" :disabled="bhxhLoggingIn" class="flex-1 px-3 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50">
+              {{ bhxhLoggingIn ? 'Đang lấy...' : 'Lấy Token' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end pt-2 border-t border-slate-100">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Mã tỉnh (maTinh)</label>
+            <input v-model="bhxhMaTinh" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="Tự lấy hoặc 11" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Mã CSKCB</label>
+            <input v-model="bhxhMaCSKCB" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="Tự lấy từ XML" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Loại hồ sơ</label>
+            <input v-model="bhxhLoaiHoSo" type="text" class="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg" placeholder="0" />
+          </div>
+          <div class="md:col-span-6 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              @click="$refs.bhxhFileInput.click()"
+              :disabled="bhxhSending"
+              class="px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
+            >
+              📄 Chọn nhiều file XML
+            </button>
+            <input
+              ref="bhxhFileInput"
+              type="file"
+              accept=".xml,text/xml,application/xml"
+              multiple
+              class="hidden"
+              @change="onBhxhFilesSelected"
+            />
+            <button
+              type="button"
+              @click="clearBhxhFiles"
+              :disabled="bhxhFiles.length === 0 || bhxhSending"
+              class="px-3 py-2 text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-50"
+            >
+              Xóa danh sách
+            </button>
+            <button
+              type="button"
+              @click="sendBhxhFiles"
+              :disabled="!bhxhAccessToken || bhxhFiles.length === 0 || bhxhSending"
+              class="px-5 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+            >
+              {{ bhxhSending ? 'Đang đẩy cổng...' : `📤 Gửi cổng BHXH (${bhxhFiles.length} file)` }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="bhxhError" class="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
+          {{ bhxhError }}
+        </div>
+        <div v-if="bhxhSuccess" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 font-semibold">
+          ✅ {{ bhxhSuccess }}
+        </div>
+      </div>
+
+      <!-- BHXH Files Table -->
+      <div v-if="bhxhFiles.length > 0" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3 border-b border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800">
+          Kết quả gửi cổng BHXH ({{ bhxhFiles.length }} file)
+        </div>
+        <div class="divide-y divide-slate-200">
+          <div v-for="(item, idx) in bhxhFiles" :key="idx" class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="font-medium text-sm text-slate-900 truncate">{{ item.fileName }}</span>
+                <span
+                  :class="item.status === 'done' ? 'bg-emerald-100 text-emerald-800' : (item.status === 'error' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700')"
+                  class="px-2 py-0.5 text-xs font-medium rounded-full"
+                >
+                  {{ item.status === 'done' ? `Thành công (${item.maKetQua})` : (item.status === 'error' ? `Lỗi (${item.maKetQua})` : 'Chờ gửi') }}
+                </span>
+                <span v-if="item.maGiaoDich" class="text-xs font-mono text-indigo-700">Mã GD: {{ item.maGiaoDich }}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">{{ item.message }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- XML Preview Modal -->
     <div v-if="previewModal.open" class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
       <div class="bg-white rounded-xl max-w-5xl w-full max-h-[88vh] flex flex-col shadow-xl">
@@ -787,6 +919,24 @@
         const smartcaError = ref('');
         const smartcaSuccess = ref('');
         const smartcaFileInput = ref(null);
+
+        // Tab 5: Gui cong BHXH
+        const bhxhDomain = ref(localStorage.getItem('bhxh_domain') || 'https://egw.baohiemxahoi.gov.vn/api');
+        const bhxhEndpoint = ref(localStorage.getItem('bhxh_endpoint') || 'qd130/guiHoSoXmlQD3176');
+        const bhxhUsername = ref(localStorage.getItem('bhxh_username') || '');
+        const bhxhPassword = ref('');
+        const bhxhAccessToken = ref('');
+        const bhxhIdToken = ref('');
+        const bhxhPasswordHash = ref('');
+        const bhxhMaTinh = ref('');
+        const bhxhMaCSKCB = ref('');
+        const bhxhLoaiHoSo = ref('0');
+        const bhxhLoggingIn = ref(false);
+        const bhxhSending = ref(false);
+        const bhxhError = ref('');
+        const bhxhSuccess = ref('');
+        const bhxhFiles = ref([]);
+        const bhxhFileInput = ref(null);
 
         function isBhytPatient(item) {
           if (!item) return false;
@@ -1729,6 +1879,104 @@
           }
         }
 
+        async function loginBhxh() {
+          bhxhError.value = '';
+          bhxhSuccess.value = '';
+          if (!bhxhUsername.value.trim() || !bhxhPassword.value) {
+            bhxhError.value = 'Vui lòng nhập tài khoản và mật khẩu cổng BHXH.';
+            return;
+          }
+          bhxhLoggingIn.value = true;
+          try {
+            const res = await axios.post('/api/xml3176-portal/bhxh/login', {
+              domain: bhxhDomain.value,
+              username: bhxhUsername.value.trim(),
+              password: bhxhPassword.value
+            });
+            bhxhAccessToken.value = res.data.accessToken;
+            bhxhIdToken.value = res.data.idToken;
+            bhxhPasswordHash.value = res.data.passwordHash;
+            localStorage.setItem('bhxh_domain', bhxhDomain.value);
+            localStorage.setItem('bhxh_endpoint', bhxhEndpoint.value);
+            localStorage.setItem('bhxh_username', bhxhUsername.value.trim());
+            bhxhSuccess.value = `Lấy token BHXH thành công (${bhxhUsername.value.trim()})!`;
+          } catch (err) {
+            bhxhAccessToken.value = '';
+            bhxhError.value = err.response?.data?.message || err.message || 'Đăng nhập cổng BHXH thất bại.';
+          } finally {
+            bhxhLoggingIn.value = false;
+          }
+        }
+
+        async function onBhxhFilesSelected(e) {
+          const files = Array.from(e.target.files || []);
+          e.target.value = '';
+          bhxhError.value = '';
+          bhxhSuccess.value = '';
+          for (const file of files) {
+            const text = await file.text();
+            const existingIdx = bhxhFiles.value.findIndex((x) => x.fileName === file.name);
+            const item = {
+              fileName: file.name,
+              xmlContent: text,
+              status: 'pending',
+              maKetQua: '',
+              maGiaoDich: '',
+              message: 'Chờ gửi lên cổng BHXH'
+            };
+            if (existingIdx >= 0) bhxhFiles.value[existingIdx] = item;
+            else bhxhFiles.value.push(item);
+          }
+        }
+
+        function clearBhxhFiles() {
+          bhxhFiles.value = [];
+          bhxhError.value = '';
+          bhxhSuccess.value = '';
+        }
+
+        async function sendBhxhFiles() {
+          if (!bhxhAccessToken.value || !bhxhFiles.value.length) return;
+          bhxhError.value = '';
+          bhxhSuccess.value = '';
+          bhxhSending.value = true;
+          try {
+            const res = await axios.post('/api/xml3176-portal/bhxh/send', {
+              domain: bhxhDomain.value,
+              endpoint: bhxhEndpoint.value,
+              accessToken: bhxhAccessToken.value,
+              idToken: bhxhIdToken.value,
+              passwordHash: bhxhPasswordHash.value,
+              username: bhxhUsername.value.trim(),
+              loaiHoSo: bhxhLoaiHoSo.value || '0',
+              maTinh: bhxhMaTinh.value.trim(),
+              maCSKCB: bhxhMaCSKCB.value.trim(),
+              files: bhxhFiles.value.map((f) => ({ fileName: f.fileName, xmlContent: f.xmlContent }))
+            }, { timeout: 180000 });
+
+            const data = res.data || {};
+            const results = data.results || [];
+            for (const r of results) {
+              const target = bhxhFiles.value.find((x) => x.fileName === r.fileName);
+              if (target) {
+                target.status = r.success ? 'done' : 'error';
+                target.maKetQua = r.maKetQua;
+                target.maGiaoDich = r.maGiaoDich;
+                target.message = r.thongDiep || (r.success ? 'Thành công' : 'Thất bại');
+              }
+            }
+            if ((data.errorCount || 0) > 0) {
+              bhxhError.value = `Gửi xong: ${data.successCount || 0} thành công, ${data.errorCount} lỗi. Xem chi tiết từng file bên dưới.`;
+            } else {
+              bhxhSuccess.value = `Đã gửi thành công ${data.successCount || 0}/${results.length} file XML lên cổng BHXH!`;
+            }
+          } catch (err) {
+            bhxhError.value = err.response?.data?.message || err.message || 'Lỗi gửi hồ sơ lên cổng BHXH.';
+          } finally {
+            bhxhSending.value = false;
+          }
+        }
+
         onMounted(() => {
           if (token.value) {
             fetchThanhToanList();
@@ -1824,7 +2072,25 @@
           clearSmartCaFiles,
           previewSmartCaXml,
           downloadSmartCaItem,
-          signSmartCaFiles
+          signSmartCaFiles,
+          bhxhDomain,
+          bhxhEndpoint,
+          bhxhUsername,
+          bhxhPassword,
+          bhxhAccessToken,
+          bhxhMaTinh,
+          bhxhMaCSKCB,
+          bhxhLoaiHoSo,
+          bhxhLoggingIn,
+          bhxhSending,
+          bhxhError,
+          bhxhSuccess,
+          bhxhFiles,
+          bhxhFileInput,
+          loginBhxh,
+          onBhxhFilesSelected,
+          clearBhxhFiles,
+          sendBhxhFiles
         };
       }
     }).mount('#app');

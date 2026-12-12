@@ -1135,14 +1135,34 @@ namespace EhisXml3176Tool
                 {
                     oidcPairs.Add(new KeyValuePair<string, string>(m.Groups[1].Value, WebUtility.HtmlDecode(m.Groups[2].Value)));
                 }
-                await smartcaHttp.PostAsync("https://smartca.vnpt.vn/signin-oidc", new FormUrlEncodedContent(oidcPairs));
+                var oidcReq = new HttpRequestMessage(HttpMethod.Post, "https://smartca.vnpt.vn/signin-oidc");
+                oidcReq.Headers.Add("Origin", "https://ausca.vnpt.vn");
+                oidcReq.Headers.Referrer = new Uri("https://ausca.vnpt.vn/");
+                oidcReq.Content = new FormUrlEncodedContent(oidcPairs);
+                var oidcResp = await smartcaHttp.SendAsync(oidcReq);
+                if ((int)oidcResp.StatusCode >= 500)
+                {
+                    lblSmartCaStatus.Text = "Cổng SmartCA lỗi HTTP " + (int)oidcResp.StatusCode + " khi xác thực.";
+                    lblSmartCaStatus.ForeColor = Color.Crimson;
+                    return;
+                }
 
                 var certReq = new HttpRequestMessage(HttpMethod.Post, "https://smartca.vnpt.vn/sig/getCertificateList");
                 certReq.Headers.Add("X-Requested-With", "XMLHttpRequest");
+                certReq.Headers.Add("Origin", "https://smartca.vnpt.vn");
                 certReq.Headers.Referrer = new Uri("https://smartca.vnpt.vn/sig/signmultiple");
                 certReq.Content = new StringContent("", Encoding.UTF8, "application/x-www-form-urlencoded");
                 var certResp = await smartcaHttp.SendAsync(certReq);
                 string certBody = await certResp.Content.ReadAsStringAsync();
+
+                if (string.IsNullOrWhiteSpace(certBody) || !certBody.TrimStart().StartsWith("{"))
+                {
+                    string preview = (certBody ?? "").Trim();
+                    if (preview.Length > 120) preview = preview.Substring(0, 120);
+                    lblSmartCaStatus.Text = string.Format("SmartCA trả về HTTP {0} (không phải JSON): {1}", (int)certResp.StatusCode, preview);
+                    lblSmartCaStatus.ForeColor = Color.Crimson;
+                    return;
+                }
 
                 var certJson = json.Deserialize<Dictionary<string, object>>(certBody);
                 if (certJson == null || Convert.ToInt32(certJson["code"]) != 0)
@@ -1304,11 +1324,18 @@ namespace EhisXml3176Tool
 
                     var req = new HttpRequestMessage(HttpMethod.Post, endpoint);
                     req.Headers.Add("X-Requested-With", "XMLHttpRequest");
+                    req.Headers.Add("Origin", "https://smartca.vnpt.vn");
                     req.Headers.Referrer = new Uri("https://smartca.vnpt.vn/sig/signmultiple");
                     req.Content = form;
 
                     var resp = await smartcaHttp.SendAsync(req);
                     string body = await resp.Content.ReadAsStringAsync();
+                    if (string.IsNullOrWhiteSpace(body) || !body.TrimStart().StartsWith("{"))
+                    {
+                        MessageBox.Show(string.Format("SmartCA trả về HTTP {0} (không phải JSON).", (int)resp.StatusCode), "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        lblSmartCaSignStatus.Text = "Lỗi HTTP " + (int)resp.StatusCode;
+                        return;
+                    }
                     var resObj = json.Deserialize<Dictionary<string, object>>(body);
                     string code = GetStr(resObj, "code");
                     bool ok = cert.UsingTOTP

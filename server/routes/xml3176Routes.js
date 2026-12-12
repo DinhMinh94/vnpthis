@@ -836,7 +836,7 @@ router.post('/bhxh/send', async (req, res) => {
       idToken,
       passwordHash,
       username,
-      loaiHoSo = '0',
+      loaiHoSo = '130',
       maTinh = '',
       maCSKCB = '',
       files = []

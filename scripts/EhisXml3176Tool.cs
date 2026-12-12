@@ -591,7 +591,7 @@ namespace EhisXml3176Tool
             var lblBCskcb = new Label { Text = "Mã CSKCB:", Location = new Point(174, 50), AutoSize = true };
             txtBhxhMaCSKCB = new TextBox { Location = new Point(248, 47), Width = 95 };
             var lblBLoai = new Label { Text = "Loại HS:", Location = new Point(354, 50), AutoSize = true };
-            txtBhxhLoaiHoSo = new TextBox { Text = "0", Location = new Point(410, 47), Width = 45 };
+            txtBhxhLoaiHoSo = new TextBox { Text = "130", Location = new Point(410, 47), Width = 45 };
 
             lblBhxhAuthStatus = new Label
             {
@@ -1726,7 +1726,7 @@ namespace EhisXml3176Tool
             string endpoint = Convert.ToString(cboBhxhEndpoint.SelectedItem ?? "qd130/guiHoSoXmlQD3176").TrimStart('/');
             string targetUrl = domain + "/" + endpoint;
             string user = txtBhxhUser.Text.Trim();
-            string loaiHoSo = string.IsNullOrWhiteSpace(txtBhxhLoaiHoSo.Text) ? "0" : txtBhxhLoaiHoSo.Text.Trim();
+            string loaiHoSo = string.IsNullOrWhiteSpace(txtBhxhLoaiHoSo.Text) ? "130" : txtBhxhLoaiHoSo.Text.Trim();
 
             btnBhxhSend.Enabled = false;
             int okCount = 0;

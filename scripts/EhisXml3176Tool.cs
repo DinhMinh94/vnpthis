@@ -35,6 +35,10 @@ namespace EhisXml3176Tool
         public string NgayVao { get; set; }
         public string NgayRa { get; set; }
         public string TongChi { get; set; }
+        public string DoiTuongText { get; set; }
+        public string DoiTuongCode { get; set; }
+        public string MaThe { get; set; }
+        public string Bhtt { get; set; }
     }
 
     public class FixFileItem
@@ -91,6 +95,7 @@ namespace EhisXml3176Tool
         private TextBox txtSearch;
         private ComboBox cboStatus;
         private CheckBox chkFixChukyOnDownload;
+        private CheckBox chkOnlyBhyt;
         private Button btnFetchList;
         private Button btnBatchDownload;
         private Label lblTtStatus;
@@ -247,16 +252,25 @@ namespace EhisXml3176Tool
 
             chkFixChukyOnDownload = new CheckBox
             {
-                Text = "Tự động chuẩn hóa <Signature> vào <CHUKYDONVI> khi tải",
+                Text = "Chuẩn hóa <CHUKYDONVI> khi tải",
                 Checked = true,
                 AutoSize = true,
                 Location = new Point(12, 52)
             };
 
+            chkOnlyBhyt = new CheckBox
+            {
+                Text = "Chỉ lấy đối tượng BHYT (bỏ qua Miễn phí)",
+                Checked = true,
+                AutoSize = true,
+                Location = new Point(250, 52)
+            };
+            chkOnlyBhyt.CheckedChanged += (s, e) => ApplyPatientFilter();
+
             btnBatchDownload = new Button
             {
                 Text = "Tải hàng loạt XML đã thanh toán",
-                Location = new Point(460, 48),
+                Location = new Point(540, 48),
                 Size = new Size(240, 30),
                 BackColor = Color.FromArgb(5, 150, 105),
                 ForeColor = Color.White,
@@ -265,12 +279,12 @@ namespace EhisXml3176Tool
             btnBatchDownload.FlatAppearance.BorderSize = 0;
             btnBatchDownload.Click += async (s, e) => await BatchDownloadPatientsAsync();
 
-            lblTtStatus = new Label { Text = "", Location = new Point(714, 54), AutoSize = true, ForeColor = Color.FromArgb(71, 85, 105) };
+            lblTtStatus = new Label { Text = "", Location = new Point(792, 54), AutoSize = true, ForeColor = Color.FromArgb(71, 85, 105) };
 
             filterPanel.Controls.AddRange(new Control[]
             {
                 lblTu, dtpTuNgay, lblDen, dtpDenNgay, lblSearch, txtSearch, lblSt, cboStatus,
-                btnFetchList, chkFixChukyOnDownload, btnBatchDownload, lblTtStatus
+                btnFetchList, chkFixChukyOnDownload, chkOnlyBhyt, btnBatchDownload, lblTtStatus
             });
 
             dgvPatients = new DataGridView
@@ -659,11 +673,15 @@ namespace EhisXml3176Tool
                         MaQL = GetStr(row, "maQL"),
                         NgayVao = GetStr(row, "ngayVao"),
                         NgayRa = GetStr(row, "ngayRa"),
-                        TongChi = GetStr(row, "tongChiPhi")
+                        TongChi = GetStr(row, "tongChiPhi"),
+                        DoiTuongText = FirstNonEmpty(GetStr(row, "tenDoiTuong"), GetStr(row, "doiTuongTen"), GetStr(row, "ten_doi_tuong"), GetStr(row, "loaiDoiTuong"), GetStr(row, "doiTuong")),
+                        DoiTuongCode = FirstNonEmpty(GetStr(row, "doiTuongId"), GetStr(row, "idDoiTuong"), GetStr(row, "doiTuongKham")),
+                        MaThe = FirstNonEmpty(GetStr(row, "maThe"), GetStr(row, "soThe"), GetStr(row, "maTheBHYT"), GetStr(row, "theBHYT")),
+                        Bhtt = FirstNonEmpty(GetStr(row, "bhtt"), GetStr(row, "tienBHYT"))
                     });
                 }
                 ApplyPatientFilter();
-                lblTtStatus.Text = "Tìm thấy " + allPatients.Count + " hồ sơ.";
+                lblTtStatus.Text = "Tìm thấy " + filteredPatients.Count + "/" + allPatients.Count + " hồ sơ.";
             }
             catch (Exception ex)
             {
@@ -688,7 +706,8 @@ namespace EhisXml3176Tool
                     p.MaQL.ToLowerInvariant().Contains(q);
                 bool hasPaid = !string.IsNullOrEmpty(p.NgayRa);
                 bool matchSt = st == 0 ? hasPaid : (st == 1 ? !hasPaid : true);
-                if (matchText && matchSt) filteredPatients.Add(p);
+                bool matchBhyt = !chkOnlyBhyt.Checked || IsBhytPatient(p);
+                if (matchText && matchSt && matchBhyt) filteredPatients.Add(p);
             }
 
             dgvPatients.Rows.Clear();
@@ -769,12 +788,18 @@ namespace EhisXml3176Tool
 
                 btnBatchDownload.Enabled = false;
                 int ok = 0;
+                int skippedNonBhyt = 0;
                 for (int i = 0; i < paid.Count; i++)
                 {
                     lblTtStatus.Text = string.Format("Đang tải {0}/{1}...", i + 1, paid.Count);
                     try
                     {
                         string xml = await FetchPatientXmlAsync(paid[i]);
+                        if (chkOnlyBhyt.Checked && !HasXmlBhytCard(xml))
+                        {
+                            skippedNonBhyt++;
+                            continue;
+                        }
                         string outPath = Path.Combine(folder, BuildSafeFileName(paid[i]));
                         File.WriteAllText(outPath, xml, new UTF8Encoding(false));
                         ok++;
@@ -782,8 +807,9 @@ namespace EhisXml3176Tool
                     catch { }
                 }
                 btnBatchDownload.Enabled = true;
-                lblTtStatus.Text = string.Format("Đã lưu {0}/{1} file XML.", ok, paid.Count);
-                MessageBox.Show(string.Format("Đã tải và lưu {0}/{1} file XML vào:\n{2}", ok, paid.Count, folder), "Hoàn tất", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                string skipNote = skippedNonBhyt > 0 ? string.Format(" (Bỏ qua {0} HS không phải BHYT)", skippedNonBhyt) : "";
+                lblTtStatus.Text = string.Format("Đã lưu {0}/{1} file XML.{2}", ok, paid.Count, skipNote);
+                MessageBox.Show(string.Format("Đã tải và lưu {0}/{1} file XML vào:\n{2}{3}", ok, paid.Count, folder, skipNote), "Hoàn tất", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -965,6 +991,65 @@ namespace EhisXml3176Tool
                 Message = "Đã chuyển <Signature> vào <CHUKYDONVI>.",
                 Content = updated
             };
+        }
+
+        private static string FirstNonEmpty(params string[] vals)
+        {
+            foreach (var v in vals)
+            {
+                if (!string.IsNullOrEmpty(v)) return v;
+            }
+            return "";
+        }
+
+        private static bool IsBhytPatient(PatientRow p)
+        {
+            string dt = (p.DoiTuongText ?? "").Trim().ToLowerInvariant();
+            if (!string.IsNullOrEmpty(dt))
+            {
+                int code;
+                if (int.TryParse(dt, out code)) return code == 1;
+                if (dt.Contains("miễn") || dt.Contains("mien") || dt.Contains("thu phí") || dt.Contains("viện phí") || dt.Contains("dịch vụ")) return false;
+                if (dt.Contains("bhyt") || dt.Contains("bảo hiểm")) return true;
+            }
+            if (!string.IsNullOrEmpty(p.DoiTuongCode))
+            {
+                int code;
+                if (int.TryParse(p.DoiTuongCode, out code)) return code == 1;
+            }
+            if (!string.IsNullOrEmpty(p.MaThe)) return p.MaThe.Trim().Length > 0;
+            if (!string.IsNullOrEmpty(p.Bhtt))
+            {
+                double b;
+                if (double.TryParse(p.Bhtt, out b)) return b > 0;
+            }
+            return true;
+        }
+
+        private static bool HasXmlBhytCard(string xmlText)
+        {
+            if (string.IsNullOrEmpty(xmlText)) return true;
+            try
+            {
+                var direct = Regex.Match(xmlText, @"<MA_THE\b[^>]*>([\s\S]*?)<\/MA_THE>", RegexOptions.IgnoreCase);
+                if (direct.Success) return direct.Groups[1].Value.Trim().Length > 0;
+                if (Regex.IsMatch(xmlText, @"<MA_THE\b[^>]*\/>", RegexOptions.IgnoreCase)) return false;
+
+                var mFile = Regex.Match(xmlText, @"<FILEHOSO>[\s\S]*?<LOAIHOSO>\s*XML1\s*<\/LOAIHOSO>[\s\S]*?<NOIDUNGFILE>([\s\S]*?)<\/NOIDUNGFILE>[\s\S]*?<\/FILEHOSO>", RegexOptions.IgnoreCase);
+                if (mFile.Success)
+                {
+                    string b64 = Regex.Replace(mFile.Groups[1].Value, @"\s+", "");
+                    if (!string.IsNullOrEmpty(b64))
+                    {
+                        string decoded = Encoding.UTF8.GetString(Convert.FromBase64String(b64));
+                        var maThe = Regex.Match(decoded, @"<MA_THE\b[^>]*>([\s\S]*?)<\/MA_THE>", RegexOptions.IgnoreCase);
+                        if (maThe.Success) return maThe.Groups[1].Value.Trim().Length > 0;
+                        if (Regex.IsMatch(decoded, @"<MA_THE\b[^>]*\/>", RegexOptions.IgnoreCase)) return false;
+                    }
+                }
+            }
+            catch { }
+            return true;
         }
 
         private static string GetStr(Dictionary<string, object> d, string key)

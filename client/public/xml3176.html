@@ -146,10 +146,16 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-          <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-            <input type="checkbox" v-model="ttFixChuky" class="rounded text-blue-600" />
-            <span>Tự động chuẩn hóa &lt;Signature&gt; vào &lt;CHUKYDONVI&gt; khi tải</span>
-          </label>
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input type="checkbox" v-model="ttFixChuky" class="rounded text-blue-600" />
+              <span>Tự động chuẩn hóa &lt;Signature&gt; vào &lt;CHUKYDONVI&gt; khi tải</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input type="checkbox" v-model="ttOnlyBhyt" class="rounded text-blue-600" />
+              <span>Chỉ lấy đối tượng BHYT (bỏ qua Miễn phí)</span>
+            </label>
+          </div>
 
           <div class="flex flex-wrap items-center gap-2">
             <button
@@ -747,6 +753,7 @@
         const ttLoading = ref(false);
         const ttError = ref('');
         const ttFixChuky = ref(true);
+        const ttOnlyBhyt = ref(true);
         const ttBatchDownloading = ref(false);
         const ttBatchProgress = ref('');
         const ttBatchSuccess = ref('');
@@ -781,6 +788,60 @@
         const smartcaSuccess = ref('');
         const smartcaFileInput = ref(null);
 
+        function isBhytPatient(item) {
+          if (!item) return false;
+          const dtText = String(
+            item.tenDoiTuong ||
+            item.doiTuongTen ||
+            item.ten_doi_tuong ||
+            item.loaiDoiTuong ||
+            (typeof item.doiTuong === 'string' ? item.doiTuong : '') ||
+            ''
+          ).trim().toLowerCase();
+          if (dtText) {
+            if (dtText.includes('miễn') || dtText.includes('mien') || dtText.includes('thu phí') || dtText.includes('viện phí') || dtText.includes('dịch vụ')) {
+              return false;
+            }
+            if (dtText.includes('bhyt') || dtText.includes('bảo hiểm')) {
+              return true;
+            }
+          }
+          const dtCode = item.doiTuongId ?? item.idDoiTuong ?? item.doiTuongKham ?? (typeof item.doiTuong === 'number' ? item.doiTuong : null);
+          if (dtCode !== null && dtCode !== undefined && dtCode !== '') {
+            return Number(dtCode) === 1;
+          }
+          const card = item.maThe ?? item.soThe ?? item.maTheBHYT ?? item.theBHYT;
+          if (card !== undefined && card !== null) {
+            return String(card).trim().length > 0;
+          }
+          if (item.bhtt !== undefined || item.tienBHYT !== undefined) {
+            return Number(item.bhtt ?? item.tienBHYT ?? 0) > 0;
+          }
+          return true;
+        }
+
+        function hasXmlBhytCard(xmlText) {
+          if (!xmlText || typeof xmlText !== 'string') return true;
+          try {
+            // Check raw XML first
+            const directMatch = xmlText.match(/<MA_THE\b[^>]*>([\s\S]*?)<\/MA_THE>/i);
+            if (directMatch) return directMatch[1].trim().length > 0;
+            if (/<MA_THE\b[^>]*\/>/i.test(xmlText)) return false;
+
+            // Check XML1 inside <NOIDUNGFILE> (Base64)
+            const fileHosoMatches = xmlText.matchAll(/<FILEHOSO>[\s\S]*?<LOAIHOSO>\s*XML1\s*<\/LOAIHOSO>[\s\S]*?<NOIDUNGFILE>([\s\S]*?)<\/NOIDUNGFILE>[\s\S]*?<\/FILEHOSO>/gi);
+            for (const m of fileHosoMatches) {
+              const b64 = m[1].replace(/\s+/g, '');
+              if (!b64) continue;
+              const decoded = atob(b64);
+              const maTheMatch = decoded.match(/<MA_THE\b[^>]*>([\s\S]*?)<\/MA_THE>/i);
+              if (maTheMatch) return maTheMatch[1].trim().length > 0;
+              if (/<MA_THE\b[^>]*\/>/i.test(decoded)) return false;
+            }
+          } catch (_) {}
+          return true;
+        }
+
         const ttFilteredRows = computed(() => {
           const q = (ttFilters.value.text || '').trim().toLowerCase();
           const st = ttFilters.value.status;
@@ -790,7 +851,8 @@
               (item.maBN || '').toLowerCase().includes(q) ||
               (item.maQL || '').toLowerCase().includes(q);
             const matchStatus = st === '3' ? Boolean(item.ngayRa) : (st === '2' ? !item.ngayRa : true);
-            return matchText && matchStatus;
+            const matchBhyt = !ttOnlyBhyt.value || isBhytPatient(item);
+            return matchText && matchStatus && matchBhyt;
           });
         });
 
@@ -970,6 +1032,12 @@
                 headers: { 'x-ehis-token': token.value },
                 responseType: 'blob'
               });
+              if (ttOnlyBhyt.value) {
+                const xmlText = await res.data.text();
+                if (!hasXmlBhytCard(xmlText)) {
+                  return 'skipped_non_bhyt';
+                }
+              }
               const safeName = (row.hoTen || '').replace(/[\\/:*?"<>|]/g, '').trim();
               const filename = `${row.maBN || row.maQL}_${safeName || 'hoso'}.xml`;
               if (dirHandle) {
@@ -1014,19 +1082,25 @@
 
           ttBatchDownloading.value = true;
           let okCount = 0;
+          let skippedNonBhyt = 0;
           try {
             for (let i = 0; i < paidRows.length; i++) {
               ttBatchProgress.value = `${i + 1}/${paidRows.length}`;
-              const ok = await downloadPatientXml(paidRows[i], false, dirHandle);
-              if (ok) okCount++;
+              const status = await downloadPatientXml(paidRows[i], false, dirHandle);
+              if (status === 'skipped_non_bhyt') {
+                skippedNonBhyt++;
+                continue;
+              }
+              if (status) okCount++;
               if (!dirHandle) {
                 await new Promise((r) => setTimeout(r, 200));
               }
             }
+            const skipNote = skippedNonBhyt > 0 ? ` (Đã bỏ qua ${skippedNonBhyt} HS không phải BHYT)` : '';
             if (dirHandle) {
-              ttBatchSuccess.value = `Đã lưu ${okCount}/${paidRows.length} file XML vào thư mục "${dirHandle.name}".`;
+              ttBatchSuccess.value = `Đã lưu ${okCount}/${paidRows.length} file XML vào thư mục "${dirHandle.name}".${skipNote}`;
             } else {
-              ttBatchSuccess.value = `Đã tải xong ${okCount}/${paidRows.length} file XML.`;
+              ttBatchSuccess.value = `Đã tải xong ${okCount}/${paidRows.length} file XML.${skipNote}`;
             }
           } finally {
             ttBatchDownloading.value = false;
@@ -1677,6 +1751,7 @@
           ttLoading,
           ttError,
           ttFixChuky,
+          ttOnlyBhyt,
           ttBatchDownloading,
           ttBatchProgress,
           ttBatchSuccess,

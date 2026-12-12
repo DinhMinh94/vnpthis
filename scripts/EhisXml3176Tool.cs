@@ -112,7 +112,7 @@ namespace EhisXml3176Tool
         private List<FixFileItem> fixItems = new List<FixFileItem>();
 
         // Tab 3: Ky so SmartCA
-        private CookieContainer smartcaCookies = new CookieContainer();
+        private Dictionary<string, Dictionary<string, string>> smartcaJar = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
         private HttpClient smartcaHttp;
         private TextBox txtSmartCaUser;
         private TextBox txtSmartCaPass;
@@ -141,9 +141,8 @@ namespace EhisXml3176Tool
 
             var scaHandler = new HttpClientHandler
             {
-                CookieContainer = smartcaCookies,
-                UseCookies = true,
-                AllowAutoRedirect = true,
+                UseCookies = false,
+                AllowAutoRedirect = false,
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
             };
             smartcaHttp = new HttpClient(scaHandler) { Timeout = TimeSpan.FromSeconds(300) };
@@ -1071,6 +1070,56 @@ namespace EhisXml3176Tool
             return id + "_" + (string.IsNullOrEmpty(safeName) ? "hoso" : safeName) + ".xml";
         }
 
+        private void SaveSmartCaCookies(HttpResponseMessage res, string host)
+        {
+            IEnumerable<string> vals;
+            if (!res.Headers.TryGetValues("Set-Cookie", out vals)) return;
+            if (!smartcaJar.ContainsKey(host)) smartcaJar[host] = new Dictionary<string, string>();
+            foreach (var c in vals)
+            {
+                var kv = c.Split(';')[0];
+                int idx = kv.IndexOf('=');
+                if (idx > 0) smartcaJar[host][kv.Substring(0, idx).Trim()] = kv.Substring(idx + 1).Trim();
+            }
+        }
+
+        private string GetSmartCaCookieHeader(string host)
+        {
+            if (!smartcaJar.ContainsKey(host)) return "";
+            var list = new List<string>();
+            foreach (var kv in smartcaJar[host]) list.Add(kv.Key + "=" + kv.Value);
+            return string.Join("; ", list);
+        }
+
+        private async Task<Tuple<string, HttpResponseMessage>> SmartCaSendAsync(
+            HttpMethod method, string url, HttpContent body = null, Dictionary<string, string> headers = null)
+        {
+            string cur = url;
+            for (int i = 0; i < 8; i++)
+            {
+                var u = new Uri(cur);
+                var req = new HttpRequestMessage(i == 0 ? method : HttpMethod.Get, cur);
+                if (i == 0 && body != null) req.Content = body;
+                string ck = GetSmartCaCookieHeader(u.Host);
+                if (!string.IsNullOrEmpty(ck)) req.Headers.TryAddWithoutValidation("Cookie", ck);
+                if (i == 0 && headers != null)
+                {
+                    foreach (var h in headers) req.Headers.TryAddWithoutValidation(h.Key, h.Value);
+                }
+                var res = await smartcaHttp.SendAsync(req);
+                SaveSmartCaCookies(res, u.Host);
+                if ((int)res.StatusCode >= 300 && (int)res.StatusCode < 400 && res.Headers.Location != null)
+                {
+                    cur = res.Headers.Location.IsAbsoluteUri
+                        ? res.Headers.Location.AbsoluteUri
+                        : new Uri(u, res.Headers.Location).AbsoluteUri;
+                    continue;
+                }
+                return Tuple.Create(cur, res);
+            }
+            throw new Exception("Quá nhiều lượt chuyển hướng khi kết nối SmartCA.");
+        }
+
         private async Task LoginSmartCaAsync()
         {
             string user = txtSmartCaUser.Text.Trim();
@@ -1086,20 +1135,11 @@ namespace EhisXml3176Tool
             lblSmartCaStatus.ForeColor = Color.FromArgb(37, 99, 235);
             try
             {
-                smartcaCookies = new CookieContainer();
-                var handler = new HttpClientHandler
-                {
-                    CookieContainer = smartcaCookies,
-                    UseCookies = true,
-                    AllowAutoRedirect = true,
-                    AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
-                };
-                smartcaHttp = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(300) };
-                smartcaHttp.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36");
+                smartcaJar = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
 
-                var r1 = await smartcaHttp.GetAsync("https://smartca.vnpt.vn/sig/signmultiple");
-                string loginPageUrl = r1.RequestMessage.RequestUri.AbsoluteUri;
-                string html1 = await r1.Content.ReadAsStringAsync();
+                var r1 = await SmartCaSendAsync(HttpMethod.Get, "https://smartca.vnpt.vn/sig/signmultiple");
+                string loginPageUrl = r1.Item1;
+                string html1 = await r1.Item2.Content.ReadAsStringAsync();
 
                 var mRet = Regex.Match(html1, @"id=""ReturnUrl""[^>]*value=""([^""]+)""");
                 var mRvt = Regex.Match(html1, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
@@ -1112,6 +1152,7 @@ namespace EhisXml3176Tool
 
                 string returnUrl = WebUtility.HtmlDecode(mRet.Groups[1].Value);
                 string rvt = mRvt.Groups[1].Value;
+                string loginOrigin = new Uri(loginPageUrl).GetLeftPart(UriPartial.Authority);
                 var loginForm = new FormUrlEncodedContent(new[]
                 {
                     new KeyValuePair<string, string>("ReturnUrl", returnUrl),
@@ -1121,8 +1162,12 @@ namespace EhisXml3176Tool
                     new KeyValuePair<string, string>("__RequestVerificationToken", rvt)
                 });
 
-                var r2 = await smartcaHttp.PostAsync(loginPageUrl, loginForm);
-                string html2 = await r2.Content.ReadAsStringAsync();
+                var r2 = await SmartCaSendAsync(HttpMethod.Post, loginPageUrl, loginForm, new Dictionary<string, string>
+                {
+                    { "Origin", loginOrigin },
+                    { "Referer", loginPageUrl }
+                });
+                string html2 = await r2.Item2.Content.ReadAsStringAsync();
                 if (!html2.Contains("/signin-oidc"))
                 {
                     lblSmartCaStatus.Text = "Sai tài khoản hoặc mật khẩu SmartCA.";
@@ -1135,31 +1180,35 @@ namespace EhisXml3176Tool
                 {
                     oidcPairs.Add(new KeyValuePair<string, string>(m.Groups[1].Value, WebUtility.HtmlDecode(m.Groups[2].Value)));
                 }
-                var oidcReq = new HttpRequestMessage(HttpMethod.Post, "https://smartca.vnpt.vn/signin-oidc");
-                oidcReq.Headers.Add("Origin", "https://ausca.vnpt.vn");
-                oidcReq.Headers.Referrer = new Uri("https://ausca.vnpt.vn/");
-                oidcReq.Content = new FormUrlEncodedContent(oidcPairs);
-                var oidcResp = await smartcaHttp.SendAsync(oidcReq);
-                if ((int)oidcResp.StatusCode >= 500)
+                var r3 = await SmartCaSendAsync(HttpMethod.Post, "https://smartca.vnpt.vn/signin-oidc", new FormUrlEncodedContent(oidcPairs), new Dictionary<string, string>
                 {
-                    lblSmartCaStatus.Text = "Cổng SmartCA lỗi HTTP " + (int)oidcResp.StatusCode + " khi xác thực.";
+                    { "Origin", loginOrigin },
+                    { "Referer", loginOrigin + "/" }
+                });
+                if ((int)r3.Item2.StatusCode >= 500)
+                {
+                    lblSmartCaStatus.Text = "Cổng SmartCA lỗi HTTP " + (int)r3.Item2.StatusCode + " khi xác thực.";
                     lblSmartCaStatus.ForeColor = Color.Crimson;
                     return;
                 }
 
-                var certReq = new HttpRequestMessage(HttpMethod.Post, "https://smartca.vnpt.vn/sig/getCertificateList");
-                certReq.Headers.Add("X-Requested-With", "XMLHttpRequest");
-                certReq.Headers.Add("Origin", "https://smartca.vnpt.vn");
-                certReq.Headers.Referrer = new Uri("https://smartca.vnpt.vn/sig/signmultiple");
-                certReq.Content = new StringContent("", Encoding.UTF8, "application/x-www-form-urlencoded");
-                var certResp = await smartcaHttp.SendAsync(certReq);
-                string certBody = await certResp.Content.ReadAsStringAsync();
+                var r4 = await SmartCaSendAsync(
+                    HttpMethod.Post,
+                    "https://smartca.vnpt.vn/sig/getCertificateList",
+                    new StringContent("", Encoding.UTF8, "application/x-www-form-urlencoded"),
+                    new Dictionary<string, string>
+                    {
+                        { "X-Requested-With", "XMLHttpRequest" },
+                        { "Origin", "https://smartca.vnpt.vn" },
+                        { "Referer", "https://smartca.vnpt.vn/sig/signmultiple" }
+                    });
+                string certBody = await r4.Item2.Content.ReadAsStringAsync();
 
                 if (string.IsNullOrWhiteSpace(certBody) || !certBody.TrimStart().StartsWith("{"))
                 {
                     string preview = (certBody ?? "").Trim();
                     if (preview.Length > 120) preview = preview.Substring(0, 120);
-                    lblSmartCaStatus.Text = string.Format("SmartCA trả về HTTP {0} (không phải JSON): {1}", (int)certResp.StatusCode, preview);
+                    lblSmartCaStatus.Text = string.Format("SmartCA trả về HTTP {0} (không phải JSON): {1}", (int)r4.Item2.StatusCode, preview);
                     lblSmartCaStatus.ForeColor = Color.Crimson;
                     return;
                 }
@@ -1322,13 +1371,13 @@ namespace EhisXml3176Tool
                         ? "https://smartca.vnpt.vn/sig/signWithESeal"
                         : "https://smartca.vnpt.vn/sig/signmutiple";
 
-                    var req = new HttpRequestMessage(HttpMethod.Post, endpoint);
-                    req.Headers.Add("X-Requested-With", "XMLHttpRequest");
-                    req.Headers.Add("Origin", "https://smartca.vnpt.vn");
-                    req.Headers.Referrer = new Uri("https://smartca.vnpt.vn/sig/signmultiple");
-                    req.Content = form;
-
-                    var resp = await smartcaHttp.SendAsync(req);
+                    var signRes = await SmartCaSendAsync(HttpMethod.Post, endpoint, form, new Dictionary<string, string>
+                    {
+                        { "X-Requested-With", "XMLHttpRequest" },
+                        { "Origin", "https://smartca.vnpt.vn" },
+                        { "Referer", "https://smartca.vnpt.vn/sig/signmultiple" }
+                    });
+                    var resp = signRes.Item2;
                     string body = await resp.Content.ReadAsStringAsync();
                     if (string.IsNullOrWhiteSpace(body) || !body.TrimStart().StartsWith("{"))
                     {

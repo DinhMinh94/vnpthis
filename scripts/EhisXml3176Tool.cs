@@ -86,6 +86,7 @@ namespace EhisXml3176Tool
         private TextBox txtBaseUrl;
         private TextBox txtUser;
         private TextBox txtPass;
+        private CheckBox chkRememberEhis;
         private Button btnLogin;
         private Button btnLogout;
         private Label lblAuthStatus;
@@ -117,6 +118,7 @@ namespace EhisXml3176Tool
         private HttpClient smartcaHttp;
         private TextBox txtSmartCaUser;
         private TextBox txtSmartCaPass;
+        private CheckBox chkRememberSmartCa;
         private Button btnSmartCaLogin;
         private Button btnSmartCaLogout;
         private Label lblSmartCaStatus;
@@ -147,6 +149,7 @@ namespace EhisXml3176Tool
         private Label lblBhxhSendStatus;
         private DataGridView dgvBhxhFiles;
         private List<FixFileItem> bhxhItems = new List<FixFileItem>();
+        private CheckBox chkRememberBhxh;
         private string bhxhAccessToken = "";
         private string bhxhIdToken = "";
         private string bhxhPasswordHash = "";
@@ -230,9 +233,17 @@ namespace EhisXml3176Tool
                 ForeColor = Color.FromArgb(100, 116, 139)
             };
 
+            chkRememberEhis = new CheckBox
+            {
+                Text = "Nhớ mật khẩu",
+                Checked = true,
+                AutoSize = true,
+                Location = new Point(622, 46)
+            };
+
             authPanel.Controls.AddRange(new Control[]
             {
-                lblUrl, txtBaseUrl, lblU, txtUser, lblP, txtPass, btnLogin, btnLogout, lblAuthStatus
+                lblUrl, txtBaseUrl, lblU, txtUser, lblP, txtPass, btnLogin, btnLogout, lblAuthStatus, chkRememberEhis
             });
 
             // Tabs
@@ -482,6 +493,13 @@ namespace EhisXml3176Tool
                 AutoSize = true,
                 Location = new Point(420, 86)
             };
+            chkRememberSmartCa = new CheckBox
+            {
+                Text = "Nhớ mật khẩu",
+                Checked = true,
+                AutoSize = true,
+                Location = new Point(880, 86)
+            };
 
             btnSmartCaPickFiles = new Button
             {
@@ -535,7 +553,7 @@ namespace EhisXml3176Tool
             scaTop.Controls.AddRange(new Control[]
             {
                 lblScaU, txtSmartCaUser, lblScaP, txtSmartCaPass, btnSmartCaLogin, btnSmartCaLogout, lblSmartCaStatus,
-                lblCert, cboSmartCaCerts, chkSmartCaFixChuky, chkSmartCaOverwrite,
+                lblCert, cboSmartCaCerts, chkSmartCaFixChuky, chkSmartCaOverwrite, chkRememberSmartCa,
                 btnSmartCaPickFiles, btnSmartCaClearFiles, btnSmartCaSign, lblSmartCaSignStatus
             });
 
@@ -607,6 +625,14 @@ namespace EhisXml3176Tool
                 ForeColor = Color.FromArgb(100, 116, 139)
             };
 
+            chkRememberBhxh = new CheckBox
+            {
+                Text = "Nhớ mật khẩu BHXH",
+                Checked = true,
+                AutoSize = true,
+                Location = new Point(12, 74)
+            };
+
             btnBhxhPickFiles = new Button
             {
                 Text = "Chọn nhiều file XML...",
@@ -659,7 +685,7 @@ namespace EhisXml3176Tool
             bhxhTop.Controls.AddRange(new Control[]
             {
                 lblBDom, cboBhxhDomain, lblBEp, cboBhxhEndpoint, lblBU, txtBhxhUser, lblBP, txtBhxhPass, btnBhxhLogin,
-                lblBTinh, txtBhxhMaTinh, lblBCskcb, txtBhxhMaCSKCB, lblBLoai, txtBhxhLoaiHoSo, lblBhxhAuthStatus,
+                lblBTinh, txtBhxhMaTinh, lblBCskcb, txtBhxhMaCSKCB, lblBLoai, txtBhxhLoaiHoSo, lblBhxhAuthStatus, chkRememberBhxh,
                 btnBhxhPickFiles, btnBhxhClearFiles, btnBhxhSend, lblBhxhSendStatus
             });
 
@@ -693,6 +719,19 @@ namespace EhisXml3176Tool
             Controls.Add(authPanel);
         }
 
+        private static string EncodeSecret(string plain)
+        {
+            if (string.IsNullOrEmpty(plain)) return "";
+            return Convert.ToBase64String(Encoding.UTF8.GetBytes(plain));
+        }
+
+        private static string DecodeSecret(string b64)
+        {
+            if (string.IsNullOrEmpty(b64)) return "";
+            try { return Encoding.UTF8.GetString(Convert.FromBase64String(b64)); }
+            catch { return ""; }
+        }
+
         private void LoadConfig()
         {
             try
@@ -702,8 +741,33 @@ namespace EhisXml3176Tool
                 if (data == null) return;
                 if (data.ContainsKey("baseUrl")) txtBaseUrl.Text = Convert.ToString(data["baseUrl"]);
                 if (data.ContainsKey("userName")) txtUser.Text = Convert.ToString(data["userName"]);
+                if (data.ContainsKey("rememberEhis")) chkRememberEhis.Checked = Convert.ToBoolean(data["rememberEhis"]);
+                if (chkRememberEhis.Checked && data.ContainsKey("ehisPass")) txtPass.Text = DecodeSecret(Convert.ToString(data["ehisPass"]));
                 if (data.ContainsKey("token")) authToken = Convert.ToString(data["token"]);
+
                 if (data.ContainsKey("smartcaUser")) txtSmartCaUser.Text = Convert.ToString(data["smartcaUser"]);
+                if (data.ContainsKey("rememberSmartCa")) chkRememberSmartCa.Checked = Convert.ToBoolean(data["rememberSmartCa"]);
+                if (chkRememberSmartCa.Checked && data.ContainsKey("smartcaPass")) txtSmartCaPass.Text = DecodeSecret(Convert.ToString(data["smartcaPass"]));
+
+                if (data.ContainsKey("bhxhDomain"))
+                {
+                    string dom = Convert.ToString(data["bhxhDomain"]);
+                    int idx = cboBhxhDomain.Items.IndexOf(dom);
+                    if (idx >= 0) cboBhxhDomain.SelectedIndex = idx;
+                }
+                if (data.ContainsKey("bhxhEndpoint"))
+                {
+                    string ep = Convert.ToString(data["bhxhEndpoint"]);
+                    int idx = cboBhxhEndpoint.Items.IndexOf(ep);
+                    if (idx >= 0) cboBhxhEndpoint.SelectedIndex = idx;
+                }
+                if (data.ContainsKey("bhxhUser")) txtBhxhUser.Text = Convert.ToString(data["bhxhUser"]);
+                if (data.ContainsKey("rememberBhxh")) chkRememberBhxh.Checked = Convert.ToBoolean(data["rememberBhxh"]);
+                if (chkRememberBhxh.Checked && data.ContainsKey("bhxhPass")) txtBhxhPass.Text = DecodeSecret(Convert.ToString(data["bhxhPass"]));
+                if (data.ContainsKey("bhxhMaTinh")) txtBhxhMaTinh.Text = Convert.ToString(data["bhxhMaTinh"]);
+                if (data.ContainsKey("bhxhMaCSKCB")) txtBhxhMaCSKCB.Text = Convert.ToString(data["bhxhMaCSKCB"]);
+                if (data.ContainsKey("bhxhLoaiHoSo")) txtBhxhLoaiHoSo.Text = Convert.ToString(data["bhxhLoaiHoSo"]);
+
                 UpdateAuthUI();
             }
             catch { }
@@ -718,8 +782,20 @@ namespace EhisXml3176Tool
                 {
                     { "baseUrl", txtBaseUrl.Text.Trim().TrimEnd('/') },
                     { "userName", txtUser.Text.Trim() },
+                    { "rememberEhis", chkRememberEhis.Checked },
+                    { "ehisPass", chkRememberEhis.Checked ? EncodeSecret(txtPass.Text) : "" },
                     { "token", authToken },
-                    { "smartcaUser", txtSmartCaUser.Text.Trim() }
+                    { "smartcaUser", txtSmartCaUser.Text.Trim() },
+                    { "rememberSmartCa", chkRememberSmartCa.Checked },
+                    { "smartcaPass", chkRememberSmartCa.Checked ? EncodeSecret(txtSmartCaPass.Text) : "" },
+                    { "bhxhDomain", Convert.ToString(cboBhxhDomain.SelectedItem ?? "") },
+                    { "bhxhEndpoint", Convert.ToString(cboBhxhEndpoint.SelectedItem ?? "") },
+                    { "bhxhUser", txtBhxhUser.Text.Trim() },
+                    { "rememberBhxh", chkRememberBhxh.Checked },
+                    { "bhxhPass", chkRememberBhxh.Checked ? EncodeSecret(txtBhxhPass.Text) : "" },
+                    { "bhxhMaTinh", txtBhxhMaTinh.Text.Trim() },
+                    { "bhxhMaCSKCB", txtBhxhMaCSKCB.Text.Trim() },
+                    { "bhxhLoaiHoSo", txtBhxhLoaiHoSo.Text.Trim() }
                 };
                 File.WriteAllText(ConfigPath, json.Serialize(obj), Encoding.UTF8);
             }
@@ -1664,6 +1740,7 @@ namespace EhisXml3176Tool
                 bhxhAccessToken = GetStr(apiKey, "access_token");
                 bhxhIdToken = GetStr(apiKey, "id_token");
                 bhxhPasswordHash = pwHash;
+                SaveConfig();
                 lblBhxhAuthStatus.Text = "Đã kết nối BHXH (" + user + ")";
                 lblBhxhAuthStatus.ForeColor = Color.FromArgb(5, 150, 105);
             }
@@ -1738,6 +1815,7 @@ namespace EhisXml3176Tool
             string targetUrl = domain + "/" + endpoint;
             string user = txtBhxhUser.Text.Trim();
             string loaiHoSo = string.IsNullOrWhiteSpace(txtBhxhLoaiHoSo.Text) ? "130" : txtBhxhLoaiHoSo.Text.Trim();
+            SaveConfig();
 
             btnBhxhSend.Enabled = false;
             int okCount = 0;

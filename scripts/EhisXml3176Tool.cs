@@ -330,8 +330,9 @@ namespace EhisXml3176Tool
                 RowHeadersVisible = false
             };
             dgvPatients.Columns.Add("STT", "STT");
-            dgvPatients.Columns["STT"].Width = 45;
+            dgvPatients.Columns["STT"].Width = 36;
             dgvPatients.Columns["STT"].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            dgvPatients.Columns["STT"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             dgvPatients.Columns.Add("MaBN", "Mã BN");
             dgvPatients.Columns.Add("HoTen", "Họ và tên");
             dgvPatients.Columns.Add("NamSinh", "Năm sinh");
@@ -569,8 +570,9 @@ namespace EhisXml3176Tool
                 RowHeadersVisible = false
             };
             dgvSmartCaFiles.Columns.Add("STT", "STT");
-            dgvSmartCaFiles.Columns["STT"].Width = 45;
+            dgvSmartCaFiles.Columns["STT"].Width = 36;
             dgvSmartCaFiles.Columns["STT"].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            dgvSmartCaFiles.Columns["STT"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             dgvSmartCaFiles.Columns.Add("Name", "Tên file");
             dgvSmartCaFiles.Columns.Add("Status", "Trạng thái");
             dgvSmartCaFiles.Columns.Add("Message", "Chi tiết");
@@ -701,8 +703,9 @@ namespace EhisXml3176Tool
                 RowHeadersVisible = false
             };
             dgvBhxhFiles.Columns.Add("STT", "STT");
-            dgvBhxhFiles.Columns["STT"].Width = 45;
+            dgvBhxhFiles.Columns["STT"].Width = 36;
             dgvBhxhFiles.Columns["STT"].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            dgvBhxhFiles.Columns["STT"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             dgvBhxhFiles.Columns.Add("Name", "Tên file");
             dgvBhxhFiles.Columns.Add("Status", "Trạng thái");
             dgvBhxhFiles.Columns.Add("Message", "Thông điệp / Mã GD");

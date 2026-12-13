@@ -208,7 +208,7 @@
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
               <tr>
-                <th class="px-3 py-3 text-left">STT</th>
+                <th class="w-10 px-2 py-3 text-center">STT</th>
                 <th class="px-3 py-3 text-left">Mã BN</th>
                 <th class="px-3 py-3 text-left">Họ và tên</th>
                 <th class="px-3 py-3 text-left">Năm sinh</th>
@@ -226,7 +226,7 @@
                 </td>
               </tr>
               <tr v-for="(row, idx) in ttFilteredRows" :key="row.maQL || idx" class="hover:bg-blue-50/40">
-                <td class="px-3 py-2.5 text-slate-500">{{ idx + 1 }}</td>
+                <td class="w-10 px-2 py-2.5 text-center text-slate-500">{{ idx + 1 }}</td>
                 <td class="px-3 py-2.5 font-mono text-xs text-blue-700 font-semibold">{{ row.maBN }}</td>
                 <td class="px-3 py-2.5 font-medium text-slate-900">{{ row.hoTen }}</td>
                 <td class="px-3 py-2.5 text-xs text-slate-600">{{ row.namSinh || '-' }}</td>
@@ -402,7 +402,7 @@
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
               <tr>
-                <th class="px-3 py-3 text-left">STT</th>
+                <th class="w-10 px-2 py-3 text-center">STT</th>
                 <th class="px-3 py-3 text-left">Mã LK</th>
                 <th class="px-3 py-3 text-left">Mã BN</th>
                 <th class="px-3 py-3 text-left">Họ và tên</th>
@@ -420,7 +420,7 @@
                 </td>
               </tr>
               <tr v-for="(row, idx) in rows" :key="row.maLK || row.maBN || idx" class="hover:bg-blue-50/40">
-                <td class="px-3 py-2.5 text-slate-500">{{ (filters.page - 1) * filters.pageSize + idx + 1 }}</td>
+                <td class="w-10 px-2 py-2.5 text-center text-slate-500">{{ (filters.page - 1) * filters.pageSize + idx + 1 }}</td>
                 <td class="px-3 py-2.5 font-mono text-xs">{{ row.maLK || row.ma_lk || '-' }}</td>
                 <td class="px-3 py-2.5 font-mono text-xs">{{ row.maBN || row.ma_bn || '-' }}</td>
                 <td class="px-3 py-2.5 font-medium text-slate-900">{{ row.hoTen || row.ho_ten || '-' }}</td>

@@ -153,7 +153,7 @@ namespace EhisXml3176Tool
 
         public MainForm()
         {
-            Text = "Ehis XML 3176 & Sửa CHUKYDONVI (Windows App)";
+            Text = "Ehis XML 3176, Ký số SmartCA & Gửi cổng BHXH";
             Size = new Size(1120, 740);
             MinimumSize = new Size(920, 600);
             StartPosition = FormStartPosition.CenterScreen;
@@ -318,6 +318,9 @@ namespace EhisXml3176Tool
                 BackgroundColor = Color.White,
                 RowHeadersVisible = false
             };
+            dgvPatients.Columns.Add("STT", "STT");
+            dgvPatients.Columns["STT"].Width = 45;
+            dgvPatients.Columns["STT"].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
             dgvPatients.Columns.Add("MaBN", "Mã BN");
             dgvPatients.Columns.Add("HoTen", "Họ và tên");
             dgvPatients.Columns.Add("NamSinh", "Năm sinh");
@@ -547,6 +550,9 @@ namespace EhisXml3176Tool
                 BackgroundColor = Color.White,
                 RowHeadersVisible = false
             };
+            dgvSmartCaFiles.Columns.Add("STT", "STT");
+            dgvSmartCaFiles.Columns["STT"].Width = 45;
+            dgvSmartCaFiles.Columns["STT"].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
             dgvSmartCaFiles.Columns.Add("Name", "Tên file");
             dgvSmartCaFiles.Columns.Add("Status", "Trạng thái");
             dgvSmartCaFiles.Columns.Add("Message", "Chi tiết");
@@ -668,6 +674,9 @@ namespace EhisXml3176Tool
                 BackgroundColor = Color.White,
                 RowHeadersVisible = false
             };
+            dgvBhxhFiles.Columns.Add("STT", "STT");
+            dgvBhxhFiles.Columns["STT"].Width = 45;
+            dgvBhxhFiles.Columns["STT"].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
             dgvBhxhFiles.Columns.Add("Name", "Tên file");
             dgvBhxhFiles.Columns.Add("Status", "Trạng thái");
             dgvBhxhFiles.Columns.Add("Message", "Thông điệp / Mã GD");
@@ -677,7 +686,6 @@ namespace EhisXml3176Tool
             tab4.Controls.Add(bhxhTop);
 
             tabs.TabPages.Add(tab1);
-            tabs.TabPages.Add(tab2);
             tabs.TabPages.Add(tab3);
             tabs.TabPages.Add(tab4);
 
@@ -853,9 +861,10 @@ namespace EhisXml3176Tool
             }
 
             dgvPatients.Rows.Clear();
-            foreach (var p in filteredPatients)
+            for (int i = 0; i < filteredPatients.Count; i++)
             {
-                dgvPatients.Rows.Add(p.MaBN, p.HoTen, p.NamSinh, p.MaQL, FormatDate(p.NgayVao), FormatDate(p.NgayRa), p.TongChi);
+                var p = filteredPatients[i];
+                dgvPatients.Rows.Add(i + 1, p.MaBN, p.HoTen, p.NamSinh, p.MaQL, FormatDate(p.NgayVao), FormatDate(p.NgayRa), p.TongChi);
             }
         }
 
@@ -1457,9 +1466,10 @@ namespace EhisXml3176Tool
         private void RefreshSmartCaGrid()
         {
             dgvSmartCaFiles.Rows.Clear();
-            foreach (var item in smartCaItems)
+            for (int i = 0; i < smartCaItems.Count; i++)
             {
-                dgvSmartCaFiles.Rows.Add(item.Name, item.Status, item.Message, item.FullPath);
+                var item = smartCaItems[i];
+                dgvSmartCaFiles.Rows.Add(i + 1, item.Name, item.Status, item.Message, item.FullPath);
             }
         }
 
@@ -1703,9 +1713,10 @@ namespace EhisXml3176Tool
         private void RefreshBhxhGrid()
         {
             dgvBhxhFiles.Rows.Clear();
-            foreach (var item in bhxhItems)
+            for (int i = 0; i < bhxhItems.Count; i++)
             {
-                dgvBhxhFiles.Rows.Add(item.Name, item.Status, item.Message, item.FullPath);
+                var item = bhxhItems[i];
+                dgvBhxhFiles.Rows.Add(i + 1, item.Name, item.Status, item.Message, item.FullPath);
             }
         }
 

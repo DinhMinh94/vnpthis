@@ -408,6 +408,50 @@ router.get('/thanh-toan-list', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/xml3176-portal/xuat-vien-list
+ * Lấy danh sách bệnh nhân màn hình Xuất viện (/api/XuatVien) theo loaiBA (1=Nội trú, 2=Ngoại trú, all=Cả hai)
+ */
+router.get('/xuat-vien-list', async (req, res) => {
+  try {
+    const token = extractToken(req);
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Thiếu token đăng nhập.' });
+    }
+
+    const baseUrl = sanitizeBaseUrl(req.query.baseUrl);
+    const tuNgay = (req.query.tuNgay || '').trim();
+    const denNgay = (req.query.denNgay || tuNgay).trim();
+    const loaiBA = String(req.query.loaiBA || 'all').trim();
+    if (!tuNgay || !denNgay) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn Từ ngày và Đến ngày.' });
+    }
+
+    const loaiList = loaiBA === '1' ? [1] : (loaiBA === '2' ? [2] : [1, 2]);
+    const results = await Promise.all(
+      loaiList.map(async (lb) => {
+        const qs = buildQueryString({ tuNgay, denNgay, loaiBA: lb });
+        const response = await axios.get(`${baseUrl}/api/api/XuatVien?${qs}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 30000
+        });
+        const rows = Array.isArray(response.data) ? response.data : [];
+        return rows.map((item) => ({
+          ...item,
+          _loaiBA: lb,
+          _loaiBAText: lb === 1 ? 'Nội trú' : 'Ngoại trú'
+        }));
+      })
+    );
+
+    res.json({ success: true, data: results.flat() });
+  } catch (error) {
+    const status = error.response?.status || 500;
+    const msg = error.response?.data?.message || error.response?.data || error.message;
+    res.status(status).json({ success: false, message: typeof msg === 'string' ? msg : JSON.stringify(msg) });
+  }
+});
+
 function getPowerShellPath() {
   const sysRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
   const fullPath = path.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');

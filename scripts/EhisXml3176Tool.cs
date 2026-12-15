@@ -40,6 +40,8 @@ namespace EhisXml3176Tool
         public string DoiTuongCode { get; set; }
         public string MaThe { get; set; }
         public string Bhtt { get; set; }
+        public int LoaiBA { get; set; }
+        public string LoaiText { get; set; }
     }
 
     public class FixFileItem
@@ -92,6 +94,7 @@ namespace EhisXml3176Tool
         private Label lblAuthStatus;
 
         // Tab 1: Thanh toan
+        private ComboBox cboSource;
         private DateTimePicker dtpTuNgay;
         private DateTimePicker dtpDenNgay;
         private TextBox txtSearch;
@@ -252,19 +255,29 @@ namespace EhisXml3176Tool
             // === TAB 1: THANH TOAN KHAM BENH ===
             var tab1 = new TabPage("Thanh toán khám bệnh (Tải nhanh XML)") { BackColor = Color.FromArgb(248, 250, 252), Padding = new Padding(10) };
 
-            var filterPanel = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Color.White, Padding = new Padding(10) };
-            var lblTu = new Label { Text = "Từ ngày:", Location = new Point(12, 14), AutoSize = true };
-            dtpTuNgay = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Location = new Point(72, 11), Width = 110 };
+            var filterPanel = new Panel { Dock = DockStyle.Top, Height = 124, BackColor = Color.White, Padding = new Padding(10) };
+            var lblSource = new Label { Text = "Nguồn:", Location = new Point(12, 14), AutoSize = true };
+            cboSource = new ComboBox { Location = new Point(64, 11), Width = 190, DropDownStyle = ComboBoxStyle.DropDownList };
+            cboSource.Items.AddRange(new object[] { "Khám bệnh (Ra viện)", "Xuất viện (Nội + Ngoại trú)", "Xuất viện - Nội trú", "Xuất viện - Ngoại trú" });
+            cboSource.SelectedIndex = 0;
+            cboSource.SelectedIndexChanged += async (s, e) =>
+            {
+                if (cboSource.SelectedIndex > 0)
+                {
+                    cboStatus.SelectedIndex = 0;
+                    chkOnlyBhyt.Checked = true;
+                }
+                if (!string.IsNullOrEmpty(authToken)) await FetchPatientsAsync();
+            };
 
-            var lblDen = new Label { Text = "Đến ngày:", Location = new Point(192, 14), AutoSize = true };
-            dtpDenNgay = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Location = new Point(260, 11), Width = 110 };
+            var lblTu = new Label { Text = "Từ ngày:", Location = new Point(264, 14), AutoSize = true };
+            dtpTuNgay = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Location = new Point(324, 11), Width = 105 };
 
-            var lblSearch = new Label { Text = "Tìm:", Location = new Point(380, 14), AutoSize = true };
-            txtSearch = new TextBox { Location = new Point(416, 11), Width = 180 };
-            txtSearch.TextChanged += (s, e) => ApplyPatientFilter();
+            var lblDen = new Label { Text = "Đến ngày:", Location = new Point(438, 14), AutoSize = true };
+            dtpDenNgay = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Location = new Point(506, 11), Width = 105 };
 
-            var lblSt = new Label { Text = "Trạng thái:", Location = new Point(606, 14), AutoSize = true };
-            cboStatus = new ComboBox { Location = new Point(678, 11), Width = 135, DropDownStyle = ComboBoxStyle.DropDownList };
+            var lblSt = new Label { Text = "Trạng thái:", Location = new Point(620, 14), AutoSize = true };
+            cboStatus = new ComboBox { Location = new Point(690, 11), Width = 125, DropDownStyle = ComboBoxStyle.DropDownList };
             cboStatus.Items.AddRange(new object[] { "Đã thanh toán", "Đang chờ", "Tất cả" });
             cboStatus.SelectedIndex = 0;
             cboStatus.SelectedIndexChanged += (s, e) => ApplyPatientFilter();
@@ -281,12 +294,16 @@ namespace EhisXml3176Tool
             btnFetchList.FlatAppearance.BorderSize = 0;
             btnFetchList.Click += async (s, e) => await FetchPatientsAsync();
 
+            var lblSearch = new Label { Text = "Tìm:", Location = new Point(12, 51), AutoSize = true };
+            txtSearch = new TextBox { Location = new Point(48, 48), Width = 180 };
+            txtSearch.TextChanged += (s, e) => ApplyPatientFilter();
+
             chkFixChukyOnDownload = new CheckBox
             {
                 Text = "Chuẩn hóa <CHUKYDONVI> khi tải",
                 Checked = true,
                 AutoSize = true,
-                Location = new Point(12, 52)
+                Location = new Point(240, 50)
             };
 
             chkOnlyBhyt = new CheckBox
@@ -294,14 +311,14 @@ namespace EhisXml3176Tool
                 Text = "Chỉ lấy đối tượng BHYT (bỏ qua Miễn phí)",
                 Checked = true,
                 AutoSize = true,
-                Location = new Point(250, 52)
+                Location = new Point(475, 50)
             };
             chkOnlyBhyt.CheckedChanged += (s, e) => ApplyPatientFilter();
 
             btnBatchDownload = new Button
             {
                 Text = "Tải hàng loạt XML đã thanh toán",
-                Location = new Point(540, 48),
+                Location = new Point(12, 82),
                 Size = new Size(240, 30),
                 BackColor = Color.FromArgb(5, 150, 105),
                 ForeColor = Color.White,
@@ -310,12 +327,12 @@ namespace EhisXml3176Tool
             btnBatchDownload.FlatAppearance.BorderSize = 0;
             btnBatchDownload.Click += async (s, e) => await BatchDownloadPatientsAsync();
 
-            lblTtStatus = new Label { Text = "", Location = new Point(792, 54), AutoSize = true, ForeColor = Color.FromArgb(71, 85, 105) };
+            lblTtStatus = new Label { Text = "", Location = new Point(264, 89), AutoSize = true, ForeColor = Color.FromArgb(71, 85, 105) };
 
             filterPanel.Controls.AddRange(new Control[]
             {
-                lblTu, dtpTuNgay, lblDen, dtpDenNgay, lblSearch, txtSearch, lblSt, cboStatus,
-                btnFetchList, chkFixChukyOnDownload, chkOnlyBhyt, btnBatchDownload, lblTtStatus
+                lblSource, cboSource, lblTu, dtpTuNgay, lblDen, dtpDenNgay, lblSt, cboStatus,
+                btnFetchList, lblSearch, txtSearch, chkFixChukyOnDownload, chkOnlyBhyt, btnBatchDownload, lblTtStatus
             });
 
             dgvPatients = new DataGridView
@@ -336,6 +353,7 @@ namespace EhisXml3176Tool
             dgvPatients.Columns["STT"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             dgvPatients.Columns.Add("MaBN", "Mã BN");
             dgvPatients.Columns.Add("HoTen", "Họ và tên");
+            dgvPatients.Columns.Add("Loai", "Loại");
             dgvPatients.Columns.Add("NamSinh", "Năm sinh");
             dgvPatients.Columns.Add("MaQL", "Mã QL");
             dgvPatients.Columns.Add("NgayVao", "Ngày vào");
@@ -884,33 +902,54 @@ namespace EhisXml3176Tool
                 string baseUrl = txtBaseUrl.Text.Trim().TrimEnd('/');
                 string tu = dtpTuNgay.Value.ToString("yyyy-MM-dd");
                 string den = dtpDenNgay.Value.ToString("yyyy-MM-dd");
-                var req = new HttpRequestMessage(HttpMethod.Get, string.Format("{0}/api/api/ThanhToanRaVien?tuNgay={1}&denNgay={2}", baseUrl, tu, den));
-                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
-                var resp = await http.SendAsync(req);
-                string body = await resp.Content.ReadAsStringAsync();
-                if (!resp.IsSuccessStatusCode)
+                int srcIdx = cboSource != null ? cboSource.SelectedIndex : 0;
+
+                var queries = new List<KeyValuePair<int, string>>();
+                if (srcIdx == 0)
                 {
-                    lblTtStatus.Text = "Lỗi HTTP " + (int)resp.StatusCode;
-                    return;
+                    queries.Add(new KeyValuePair<int, string>(3, string.Format("{0}/api/api/ThanhToanRaVien?tuNgay={1}&denNgay={2}", baseUrl, tu, den)));
                 }
-                var list = json.Deserialize<List<Dictionary<string, object>>>(body) ?? new List<Dictionary<string, object>>();
-                allPatients.Clear();
-                foreach (var row in list)
+                else
                 {
-                    allPatients.Add(new PatientRow
+                    if (srcIdx == 1 || srcIdx == 2)
+                        queries.Add(new KeyValuePair<int, string>(1, string.Format("{0}/api/api/XuatVien?tuNgay={1}&denNgay={2}&loaiBA=1", baseUrl, tu, den)));
+                    if (srcIdx == 1 || srcIdx == 3)
+                        queries.Add(new KeyValuePair<int, string>(2, string.Format("{0}/api/api/XuatVien?tuNgay={1}&denNgay={2}&loaiBA=2", baseUrl, tu, den)));
+                }
+
+                allPatients.Clear();
+                foreach (var q in queries)
+                {
+                    var req = new HttpRequestMessage(HttpMethod.Get, q.Value);
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
+                    var resp = await http.SendAsync(req);
+                    string body = await resp.Content.ReadAsStringAsync();
+                    if (!resp.IsSuccessStatusCode)
                     {
-                        MaBN = GetStr(row, "maBN"),
-                        HoTen = GetStr(row, "hoTen"),
-                        NamSinh = GetStr(row, "namSinh"),
-                        MaQL = GetStr(row, "maQL"),
-                        NgayVao = GetStr(row, "ngayVao"),
-                        NgayRa = GetStr(row, "ngayRa"),
-                        TongChi = GetStr(row, "tongChiPhi"),
-                        DoiTuongText = FirstNonEmpty(GetStr(row, "tenDoiTuong"), GetStr(row, "doiTuongTen"), GetStr(row, "ten_doi_tuong"), GetStr(row, "loaiDoiTuong"), GetStr(row, "doiTuong")),
-                        DoiTuongCode = FirstNonEmpty(GetStr(row, "doiTuongId"), GetStr(row, "idDoiTuong"), GetStr(row, "doiTuongKham")),
-                        MaThe = FirstNonEmpty(GetStr(row, "maThe"), GetStr(row, "soThe"), GetStr(row, "maTheBHYT"), GetStr(row, "theBHYT")),
-                        Bhtt = FirstNonEmpty(GetStr(row, "bhtt"), GetStr(row, "tienBHYT"))
-                    });
+                        lblTtStatus.Text = "Lỗi HTTP " + (int)resp.StatusCode;
+                        return;
+                    }
+                    var list = json.Deserialize<List<Dictionary<string, object>>>(body) ?? new List<Dictionary<string, object>>();
+                    string loaiLabel = q.Key == 1 ? "Nội trú" : (q.Key == 2 ? "Ngoại trú" : "Khám bệnh");
+                    foreach (var row in list)
+                    {
+                        allPatients.Add(new PatientRow
+                        {
+                            MaBN = GetStr(row, "maBN"),
+                            HoTen = GetStr(row, "hoTen"),
+                            NamSinh = GetStr(row, "namSinh"),
+                            MaQL = GetStr(row, "maQL"),
+                            NgayVao = GetStr(row, "ngayVao"),
+                            NgayRa = GetStr(row, "ngayRa"),
+                            TongChi = GetStr(row, "tongChiPhi"),
+                            DoiTuongText = FirstNonEmpty(GetStr(row, "tenDoiTuong"), GetStr(row, "doiTuongTen"), GetStr(row, "ten_doi_tuong"), GetStr(row, "loaiDoiTuong"), GetStr(row, "doiTuong")),
+                            DoiTuongCode = FirstNonEmpty(GetStr(row, "doiTuongId"), GetStr(row, "idDoiTuong"), GetStr(row, "doiTuongKham")),
+                            MaThe = FirstNonEmpty(GetStr(row, "maThe"), GetStr(row, "soThe"), GetStr(row, "maTheBHYT"), GetStr(row, "theBHYT")),
+                            Bhtt = FirstNonEmpty(GetStr(row, "bhtt"), GetStr(row, "tienBHYT")),
+                            LoaiBA = q.Key,
+                            LoaiText = loaiLabel
+                        });
+                    }
                 }
                 ApplyPatientFilter();
                 lblTtStatus.Text = "Tìm thấy " + filteredPatients.Count + "/" + allPatients.Count + " hồ sơ.";
@@ -946,7 +985,7 @@ namespace EhisXml3176Tool
             for (int i = 0; i < filteredPatients.Count; i++)
             {
                 var p = filteredPatients[i];
-                dgvPatients.Rows.Add(i + 1, p.MaBN, p.HoTen, p.NamSinh, p.MaQL, FormatDate(p.NgayVao), FormatDate(p.NgayRa), p.TongChi);
+                dgvPatients.Rows.Add(i + 1, p.MaBN, p.HoTen, p.LoaiText ?? "Khám bệnh", p.NamSinh, p.MaQL, FormatDate(p.NgayVao), FormatDate(p.NgayRa), p.TongChi);
             }
         }
 
@@ -954,12 +993,14 @@ namespace EhisXml3176Tool
         {
             string baseUrl = txtBaseUrl.Text.Trim().TrimEnd('/');
             string ngayRa = string.IsNullOrEmpty(p.NgayRa) ? p.NgayVao : p.NgayRa;
+            int loai = p.LoaiBA > 0 ? p.LoaiBA : 3;
             string url = string.Format(
-                "{0}/api/api/xml3176/xemxml130?maQL={1}&ngayVao={2}&ngayRa={3}&loai=3",
+                "{0}/api/api/xml3176/xemxml130?maQL={1}&ngayVao={2}&ngayRa={3}&loai={4}",
                 baseUrl,
                 Uri.EscapeDataString(p.MaQL),
                 Uri.EscapeDataString(p.NgayVao),
-                Uri.EscapeDataString(ngayRa));
+                Uri.EscapeDataString(ngayRa),
+                loai);
             var req = new HttpRequestMessage(HttpMethod.Get, url);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
             var resp = await http.SendAsync(req);

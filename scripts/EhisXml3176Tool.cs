@@ -1821,6 +1821,38 @@ namespace EhisXml3176Tool
             }
         }
 
+        private static string EscapeDataStringLong(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            const int chunkSize = 16000;
+            var sb = new StringBuilder(s.Length);
+            int i = 0;
+            while (i < s.Length)
+            {
+                int len = Math.Min(chunkSize, s.Length - i);
+                if (i + len < s.Length && char.IsHighSurrogate(s[i + len - 1]))
+                {
+                    len--;
+                }
+                sb.Append(Uri.EscapeDataString(s.Substring(i, len)).Replace("%20", "+"));
+                i += len;
+            }
+            return sb.ToString();
+        }
+
+        private static StringContent BuildFormContent(params KeyValuePair<string, string>[] pairs)
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < pairs.Length; i++)
+            {
+                if (i > 0) sb.Append('&');
+                sb.Append(EscapeDataStringLong(pairs[i].Key));
+                sb.Append('=');
+                sb.Append(EscapeDataStringLong(pairs[i].Value));
+            }
+            return new StringContent(sb.ToString(), Encoding.UTF8, "application/x-www-form-urlencoded");
+        }
+
         private async Task SendBhxhFilesAsync()
         {
             if (string.IsNullOrEmpty(bhxhAccessToken))
@@ -1867,14 +1899,13 @@ namespace EhisXml3176Tool
                         req.Headers.TryAddWithoutValidation("accessToken", bhxhAccessToken);
                         req.Headers.TryAddWithoutValidation("tokenId", bhxhIdToken);
                         req.Headers.TryAddWithoutValidation("passwordHash", bhxhPasswordHash);
-                        req.Content = new FormUrlEncodedContent(new[]
-                        {
+                        req.Content = BuildFormContent(
                             new KeyValuePair<string, string>("username", user),
                             new KeyValuePair<string, string>("loaiHoSo", loaiHoSo),
                             new KeyValuePair<string, string>("maTinh", tinh),
                             new KeyValuePair<string, string>("maCSKCB", cskcb),
                             new KeyValuePair<string, string>("fileHSBase64", b64)
-                        });
+                        );
 
                         var resp = await http.SendAsync(req);
                         string body = await resp.Content.ReadAsStringAsync();

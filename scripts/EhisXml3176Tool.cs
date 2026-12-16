@@ -94,7 +94,6 @@ namespace EhisXml3176Tool
         private Label lblAuthStatus;
 
         // Tab 1: Thanh toan
-        private ComboBox cboSource;
         private DateTimePicker dtpTuNgay;
         private DateTimePicker dtpDenNgay;
         private TextBox txtSearch;
@@ -255,29 +254,19 @@ namespace EhisXml3176Tool
             // === TAB 1: THANH TOAN KHAM BENH ===
             var tab1 = new TabPage("Thanh toán khám bệnh (Tải nhanh XML)") { BackColor = Color.FromArgb(248, 250, 252), Padding = new Padding(10) };
 
-            var filterPanel = new Panel { Dock = DockStyle.Top, Height = 124, BackColor = Color.White, Padding = new Padding(10) };
-            var lblSource = new Label { Text = "Nguồn:", Location = new Point(12, 14), AutoSize = true };
-            cboSource = new ComboBox { Location = new Point(64, 11), Width = 190, DropDownStyle = ComboBoxStyle.DropDownList };
-            cboSource.Items.AddRange(new object[] { "Khám bệnh (Ra viện)", "Xuất viện (Nội + Ngoại trú)", "Xuất viện - Nội trú", "Xuất viện - Ngoại trú" });
-            cboSource.SelectedIndex = 0;
-            cboSource.SelectedIndexChanged += async (s, e) =>
-            {
-                if (cboSource.SelectedIndex > 0)
-                {
-                    cboStatus.SelectedIndex = 0;
-                    chkOnlyBhyt.Checked = true;
-                }
-                if (!string.IsNullOrEmpty(authToken)) await FetchPatientsAsync();
-            };
+            var filterPanel = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Color.White, Padding = new Padding(10) };
+            var lblTu = new Label { Text = "Từ ngày:", Location = new Point(12, 14), AutoSize = true };
+            dtpTuNgay = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Location = new Point(72, 11), Width = 110 };
 
-            var lblTu = new Label { Text = "Từ ngày:", Location = new Point(264, 14), AutoSize = true };
-            dtpTuNgay = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Location = new Point(324, 11), Width = 105 };
+            var lblDen = new Label { Text = "Đến ngày:", Location = new Point(192, 14), AutoSize = true };
+            dtpDenNgay = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Location = new Point(260, 11), Width = 110 };
 
-            var lblDen = new Label { Text = "Đến ngày:", Location = new Point(438, 14), AutoSize = true };
-            dtpDenNgay = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Location = new Point(506, 11), Width = 105 };
+            var lblSearch = new Label { Text = "Tìm:", Location = new Point(380, 14), AutoSize = true };
+            txtSearch = new TextBox { Location = new Point(416, 11), Width = 180 };
+            txtSearch.TextChanged += (s, e) => ApplyPatientFilter();
 
-            var lblSt = new Label { Text = "Trạng thái:", Location = new Point(620, 14), AutoSize = true };
-            cboStatus = new ComboBox { Location = new Point(690, 11), Width = 125, DropDownStyle = ComboBoxStyle.DropDownList };
+            var lblSt = new Label { Text = "Trạng thái:", Location = new Point(606, 14), AutoSize = true };
+            cboStatus = new ComboBox { Location = new Point(678, 11), Width = 135, DropDownStyle = ComboBoxStyle.DropDownList };
             cboStatus.Items.AddRange(new object[] { "Đã thanh toán", "Đang chờ", "Tất cả" });
             cboStatus.SelectedIndex = 0;
             cboStatus.SelectedIndexChanged += (s, e) => ApplyPatientFilter();
@@ -294,16 +283,12 @@ namespace EhisXml3176Tool
             btnFetchList.FlatAppearance.BorderSize = 0;
             btnFetchList.Click += async (s, e) => await FetchPatientsAsync();
 
-            var lblSearch = new Label { Text = "Tìm:", Location = new Point(12, 51), AutoSize = true };
-            txtSearch = new TextBox { Location = new Point(48, 48), Width = 180 };
-            txtSearch.TextChanged += (s, e) => ApplyPatientFilter();
-
             chkFixChukyOnDownload = new CheckBox
             {
                 Text = "Chuẩn hóa <CHUKYDONVI> khi tải",
                 Checked = true,
                 AutoSize = true,
-                Location = new Point(240, 50)
+                Location = new Point(12, 52)
             };
 
             chkOnlyBhyt = new CheckBox
@@ -311,14 +296,14 @@ namespace EhisXml3176Tool
                 Text = "Chỉ lấy đối tượng BHYT (bỏ qua Miễn phí)",
                 Checked = true,
                 AutoSize = true,
-                Location = new Point(475, 50)
+                Location = new Point(250, 52)
             };
             chkOnlyBhyt.CheckedChanged += (s, e) => ApplyPatientFilter();
 
             btnBatchDownload = new Button
             {
                 Text = "Tải hàng loạt XML đã thanh toán",
-                Location = new Point(12, 82),
+                Location = new Point(540, 48),
                 Size = new Size(240, 30),
                 BackColor = Color.FromArgb(5, 150, 105),
                 ForeColor = Color.White,
@@ -327,12 +312,12 @@ namespace EhisXml3176Tool
             btnBatchDownload.FlatAppearance.BorderSize = 0;
             btnBatchDownload.Click += async (s, e) => await BatchDownloadPatientsAsync();
 
-            lblTtStatus = new Label { Text = "", Location = new Point(264, 89), AutoSize = true, ForeColor = Color.FromArgb(71, 85, 105) };
+            lblTtStatus = new Label { Text = "", Location = new Point(792, 54), AutoSize = true, ForeColor = Color.FromArgb(71, 85, 105) };
 
             filterPanel.Controls.AddRange(new Control[]
             {
-                lblSource, cboSource, lblTu, dtpTuNgay, lblDen, dtpDenNgay, lblSt, cboStatus,
-                btnFetchList, lblSearch, txtSearch, chkFixChukyOnDownload, chkOnlyBhyt, btnBatchDownload, lblTtStatus
+                lblTu, dtpTuNgay, lblDen, dtpDenNgay, lblSearch, txtSearch, lblSt, cboStatus,
+                btnFetchList, chkFixChukyOnDownload, chkOnlyBhyt, btnBatchDownload, lblTtStatus
             });
 
             dgvPatients = new DataGridView
@@ -902,20 +887,12 @@ namespace EhisXml3176Tool
                 string baseUrl = txtBaseUrl.Text.Trim().TrimEnd('/');
                 string tu = dtpTuNgay.Value.ToString("yyyy-MM-dd");
                 string den = dtpDenNgay.Value.ToString("yyyy-MM-dd");
-                int srcIdx = cboSource != null ? cboSource.SelectedIndex : 0;
-
-                var queries = new List<KeyValuePair<int, string>>();
-                if (srcIdx == 0)
+                var queries = new List<KeyValuePair<int, string>>
                 {
-                    queries.Add(new KeyValuePair<int, string>(3, string.Format("{0}/api/api/ThanhToanRaVien?tuNgay={1}&denNgay={2}", baseUrl, tu, den)));
-                }
-                else
-                {
-                    if (srcIdx == 1 || srcIdx == 2)
-                        queries.Add(new KeyValuePair<int, string>(1, string.Format("{0}/api/api/XuatVien?tuNgay={1}&denNgay={2}&loaiBA=1", baseUrl, tu, den)));
-                    if (srcIdx == 1 || srcIdx == 3)
-                        queries.Add(new KeyValuePair<int, string>(2, string.Format("{0}/api/api/XuatVien?tuNgay={1}&denNgay={2}&loaiBA=2", baseUrl, tu, den)));
-                }
+                    new KeyValuePair<int, string>(3, string.Format("{0}/api/api/ThanhToanRaVien?tuNgay={1}&denNgay={2}", baseUrl, tu, den)),
+                    new KeyValuePair<int, string>(1, string.Format("{0}/api/api/XuatVien?tuNgay={1}&denNgay={2}&loaiBA=1", baseUrl, tu, den)),
+                    new KeyValuePair<int, string>(2, string.Format("{0}/api/api/XuatVien?tuNgay={1}&denNgay={2}&loaiBA=2", baseUrl, tu, den))
+                };
 
                 allPatients.Clear();
                 foreach (var q in queries)

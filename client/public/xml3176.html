@@ -121,36 +121,6 @@
     <!-- TAB 1: THANH TOAN KHAM BENH & XUAT VIEN -->
     <div v-show="activeTab === 'thanhtoan'" class="space-y-4">
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-semibold text-slate-500 uppercase mr-1">Nguồn:</span>
-            <button
-              type="button"
-              @click="switchTtSource('thanhtoan')"
-              :class="ttSource === 'thanhtoan' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
-              class="px-3 py-1.5 text-xs font-semibold rounded-lg transition"
-            >
-              🏥 Thanh toán khám bệnh
-            </button>
-            <button
-              type="button"
-              @click="switchTtSource('xuatvien')"
-              :class="ttSource === 'xuatvien' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
-              class="px-3 py-1.5 text-xs font-semibold rounded-lg transition"
-            >
-              🛏️ Xuất viện (Nội trú &amp; Ngoại trú)
-            </button>
-          </div>
-          <div v-if="ttSource === 'xuatvien'" class="flex items-center gap-2">
-            <label class="text-xs font-medium text-slate-600">Loại bệnh án:</label>
-            <select v-model="ttLoaiBA" @change="fetchThanhToanList" class="px-2.5 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white">
-              <option value="all">Tất cả (Nội trú &amp; Ngoại trú)</option>
-              <option value="1">Nội trú</option>
-              <option value="2">Ngoại trú</option>
-            </select>
-          </div>
-        </div>
-
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end">
           <div class="md:col-span-2">
             <label class="block text-xs font-medium text-slate-600 mb-1">Từ ngày</label>
@@ -230,7 +200,7 @@
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-5 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
           <span class="text-sm font-semibold text-slate-800">
-            {{ ttSource === 'xuatvien' ? 'Danh sách Xuất viện (Nội trú / Ngoại trú)' : 'Danh sách Thanh toán khám bệnh' }} ({{ ttFilteredRows.length }} / {{ ttRows.length }} hồ sơ)
+            Danh sách Khám bệnh + Nội trú + Ngoại trú ({{ ttFilteredRows.length }} / {{ ttRows.length }} hồ sơ)
           </span>
         </div>
 
@@ -260,7 +230,7 @@
                 <td class="px-3 py-2.5 font-mono text-xs text-blue-700 font-semibold">{{ row.maBN }}</td>
                 <td class="px-3 py-2.5 font-medium text-slate-900">
                   <span>{{ row.hoTen }}</span>
-                  <span v-if="row._loaiBAText" class="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded" :class="row._loaiBA === 1 ? 'bg-indigo-100 text-indigo-700' : 'bg-cyan-100 text-cyan-700'">
+                  <span v-if="row._loaiBAText" class="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded" :class="row._loaiBA === 1 ? 'bg-indigo-100 text-indigo-700' : (row._loaiBA === 2 ? 'bg-cyan-100 text-cyan-700' : 'bg-slate-100 text-slate-700')">
                     {{ row._loaiBAText }}
                   </span>
                 </td>
@@ -828,8 +798,6 @@
         const authError = ref('');
 
         // Tab 1: Thanh toan kham benh & Xuat vien
-        const ttSource = ref('thanhtoan'); // 'thanhtoan' | 'xuatvien'
-        const ttLoaiBA = ref('all'); // 'all' | '1' (Noi tru) | '2' (Ngoai tru)
         const ttFilters = ref({
           tuNgay: today,
           denNgay: today,
@@ -1054,21 +1022,6 @@
           localStorage.removeItem('ehis_user_info');
         }
 
-        function switchTtSource(src) {
-          if (ttSource.value === src) return;
-          ttSource.value = src;
-          ttRows.value = [];
-          ttError.value = '';
-          ttBatchSuccess.value = '';
-          if (src === 'xuatvien') {
-            ttFilters.value.status = '3';
-            ttOnlyBhyt.value = true;
-          }
-          if (token.value) {
-            fetchThanhToanList();
-          }
-        }
-
         async function fetchThanhToanList() {
           if (!token.value) return;
           ttError.value = '';
@@ -1079,19 +1032,14 @@
               tuNgay: ttFilters.value.tuNgay,
               denNgay: ttFilters.value.denNgay
             });
-            let apiPath = '/api/xml3176-portal/thanh-toan-list';
-            if (ttSource.value === 'xuatvien') {
-              apiPath = '/api/xml3176-portal/xuat-vien-list';
-              params.set('loaiBA', ttLoaiBA.value);
-            }
-            const res = await axios.get(`${apiPath}?${params.toString()}`, {
+            const res = await axios.get(`/api/xml3176-portal/all-patients-list?${params.toString()}`, {
               headers: { 'x-ehis-token': token.value }
             });
             ttRows.value = res.data.data || [];
           } catch (err) {
             ttError.value = err.response?.status === 401
               ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.'
-              : (err.response?.data?.message || err.message || 'Lỗi tải danh sách Thanh toán.');
+              : (err.response?.data?.message || err.message || 'Lỗi tải danh sách bệnh nhân.');
           } finally {
             ttLoading.value = false;
           }
@@ -1145,7 +1093,7 @@
               maQL: row.maQL,
               ngayVao: row.ngayVao,
               ngayRa: row.ngayRa || row.ngayVao,
-              loai: String(row._loaiBA || (ttSource.value === 'xuatvien' ? 1 : 3))
+              loai: String(row._loaiBA || 3)
             });
             if (ttFixChuky.value) params.set('fixChuky', '1');
             if (preview) params.set('preview', '1');
@@ -1992,9 +1940,6 @@
           userInfo,
           loadingAuth,
           authError,
-          ttSource,
-          ttLoaiBA,
-          switchTtSource,
           ttFilters,
           ttRows,
           ttFilteredRows,

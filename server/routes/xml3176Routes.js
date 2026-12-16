@@ -452,6 +452,54 @@ router.get('/xuat-vien-list', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/xml3176-portal/all-patients-list
+ * Lấy gộp toàn bộ danh sách: Khám bệnh (ThanhToanRaVien) + Xuất viện Nội trú (loaiBA=1) + Xuất viện Ngoại trú (loaiBA=2)
+ */
+router.get('/all-patients-list', async (req, res) => {
+  try {
+    const token = extractToken(req);
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Thiếu token đăng nhập.' });
+    }
+
+    const baseUrl = sanitizeBaseUrl(req.query.baseUrl);
+    const tuNgay = (req.query.tuNgay || '').trim();
+    const denNgay = (req.query.denNgay || tuNgay).trim();
+    if (!tuNgay || !denNgay) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn Từ ngày và Đến ngày.' });
+    }
+
+    const qs = buildQueryString({ tuNgay, denNgay });
+    const sources = [
+      { url: `${baseUrl}/api/api/ThanhToanRaVien?${qs}`, loaiBA: 3, loaiText: 'Khám bệnh' },
+      { url: `${baseUrl}/api/api/XuatVien?${qs}&loaiBA=1`, loaiBA: 1, loaiText: 'Nội trú' },
+      { url: `${baseUrl}/api/api/XuatVien?${qs}&loaiBA=2`, loaiBA: 2, loaiText: 'Ngoại trú' }
+    ];
+
+    const results = await Promise.all(
+      sources.map(async (src) => {
+        const response = await axios.get(src.url, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 30000
+        });
+        const rows = Array.isArray(response.data) ? response.data : [];
+        return rows.map((item) => ({
+          ...item,
+          _loaiBA: src.loaiBA,
+          _loaiBAText: src.loaiText
+        }));
+      })
+    );
+
+    res.json({ success: true, data: results.flat() });
+  } catch (error) {
+    const status = error.response?.status || 500;
+    const msg = error.response?.data?.message || error.response?.data || error.message;
+    res.status(status).json({ success: false, message: typeof msg === 'string' ? msg : JSON.stringify(msg) });
+  }
+});
+
 function getPowerShellPath() {
   const sysRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
   const fullPath = path.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');

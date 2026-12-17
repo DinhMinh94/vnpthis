@@ -12741,14 +12741,25 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
 
         async function saveSettings() {
           try {
-            const res = await axios.put('/api/settings', settingsForm.value);
+            const [res, otpRes] = await Promise.all([
+              axios.put('/api/settings', settingsForm.value),
+              axios.put('/api/auth/otp/config', otpConfigForm.value)
+            ]);
             if (res.data.success) {
               settings.value = res.data.data;
-              showToast('Đã lưu cài đặt hệ thống!');
-              modals.value.settings = false;
             }
+            if (otpRes.data?.success && otpRes.data.data) {
+              otpConfigForm.value = {
+                ...otpRes.data.data,
+                telegramBotToken: '',
+                smtpPass: ''
+              };
+              await loadOtpAuthStatus();
+            }
+            showToast('Đã lưu cài đặt hệ thống & cấu hình OTP!');
+            modals.value.settings = false;
           } catch (err) {
-            showToast('Lỗi lưu cài đặt: ' + err.message, 'error');
+            showToast('Lỗi lưu cài đặt: ' + (err.response?.data?.message || err.message), 'error');
           } finally {
             refreshIcons();
           }

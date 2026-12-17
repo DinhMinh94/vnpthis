@@ -23,6 +23,7 @@ const phongSuDungKhoRoutes = require('./routes/phongSuDungKhoRoutes');
 const cauHinhMenuRoutes = require('./routes/cauHinhMenuRoutes');
 const nhomNguoiDungRoutes = require('./routes/nhomNguoiDungRoutes');
 const xml3176Routes = require('./routes/xml3176Routes');
+const otpAuthRoutes = require('./routes/otpAuthRoutes');
 const gitUpdateService = require('./services/gitUpdateService');
 
 const app = express();
@@ -62,6 +63,7 @@ app.use('/api/thongbao', thongBaoRoutes);
 app.use('/api/phong-su-dung-kho', phongSuDungKhoRoutes);
 app.use('/api/cauhinh-menu', cauHinhMenuRoutes);
 app.use('/api/nhom-nguoidung', nhomNguoiDungRoutes);
+app.use('/api/auth/otp', otpAuthRoutes);
 app.use('/api/xml3176-portal', xml3176Routes);
 
 // Health check endpoint

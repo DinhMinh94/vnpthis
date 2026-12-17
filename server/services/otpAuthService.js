@@ -125,6 +125,11 @@ function getSafeConfigForClient() {
   return {
     hasTelegramBotToken: Boolean(cfg.telegramBotToken),
     telegramBotTokenMasked: cfg.telegramBotToken ? `${cfg.telegramBotToken.slice(0, 6)}...${cfg.telegramBotToken.slice(-4)}` : '',
+    envActive: {
+      hasBotToken: Boolean(process.env.OTP_TELEGRAM_BOT_TOKEN),
+      hasUsers: Boolean(process.env.OTP_USERS_JSON),
+      hasSmtp: Boolean(process.env.OTP_SMTP_USER && process.env.OTP_SMTP_PASS)
+    },
     smtpHost: cfg.smtpHost || 'smtp.gmail.com',
     smtpPort: Number(cfg.smtpPort) || 587,
     smtpSecure: Boolean(cfg.smtpSecure),

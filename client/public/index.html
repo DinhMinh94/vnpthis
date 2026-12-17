@@ -7332,7 +7332,10 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
             <div class="p-3 bg-sky-50/70 border border-sky-200 rounded-xl space-y-1.5">
               <div class="flex items-center justify-between">
                 <label class="font-bold text-sky-900 text-[11px]">Telegram Bot Token (@BotFather)</label>
-                <span v-if="otpConfigForm.hasTelegramBotToken" class="text-[10px] font-mono text-sky-700">Đã lưu: {{ otpConfigForm.telegramBotTokenMasked }}</span>
+                <span v-if="otpConfigForm.hasTelegramBotToken" class="text-[10px] font-mono text-sky-700">
+                  Đã lưu: {{ otpConfigForm.telegramBotTokenMasked }}
+                  <span v-if="otpConfigForm.envActive?.hasBotToken" class="ml-1 px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded font-sans font-bold">Render Env</span>
+                </span>
               </div>
               <input v-model="otpConfigForm.telegramBotToken" type="password" placeholder="Nhập token mới nếu muốn thay đổi (VD: 123456:ABC-DEF...)" class="w-full px-2.5 py-1.5 bg-white border border-sky-200 rounded-lg text-xs font-mono">
               <p class="text-[10px] text-sky-700">Lấy Chat ID của từng người qua @userinfobot và nhớ bấm /start vào bot trước khi nhận OTP.</p>

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VNPT HMIS 4.0 - Quản lý & Cấu hình Trạm Y Tế</title>
   <link rel="icon" type="image/png" href="/logo.png">
+  <style>[v-cloak] { display: none !important; }</style>
   <!-- Offline-ready Vendor Libraries -->
   <script src="/vendor/tailwind.min.js"></script>
   <script src="/vendor/vue.global.prod.js"></script>
@@ -175,6 +176,15 @@
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased font-sans min-h-screen">
+  <!-- Màn hình chờ tức thì trước khi Vue mount (tránh nháy form khác) -->
+  <div id="otp-boot-splash" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.92);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;">
+    <div style="background:#fff;border-radius:24px;max-width:420px;width:100%;padding:28px;text-align:center;box-shadow:0 25px 50px -12px rgba(0,0,0,0.4);">
+      <img src="/logo.png" alt="Logo" style="width:72px;height:72px;border-radius:16px;object-fit:cover;margin:0 auto 12px;border:1px solid #e2e8f0;">
+      <div style="font-size:16px;font-weight:800;color:#1e293b;">VNPT HMIS 4.0</div>
+      <div style="font-size:12px;font-weight:600;color:#2563eb;margin-top:4px;">Xác thực đăng nhập bằng mã OTP</div>
+      <div style="font-size:12px;color:#64748b;margin-top:14px;">Đang tải form xác thực...</div>
+    </div>
+  </div>
   <div id="app" v-cloak class="min-h-screen flex flex-col">
 
     <!-- ========================================================================= -->
@@ -20521,6 +20531,8 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
         };
       }
     }).mount('#app');
+    const otpSplash = document.getElementById('otp-boot-splash');
+    if (otpSplash) otpSplash.remove();
   </script>
 </body>
 </html>

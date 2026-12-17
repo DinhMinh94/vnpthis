@@ -432,8 +432,8 @@
       <div v-if="currentMainTab === 'stations'" class="space-y-6">
 
         <!-- THANH ĐIỀU HƯỚNG SUB-TABS PHẦN 2 -->
-        <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div class="flex items-center space-x-3">
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm flex flex-col lg:flex-row lg:items-center justify-start gap-4 lg:gap-6">
+          <div class="flex items-center space-x-3 shrink-0">
             <div class="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-xs flex-shrink-0">
               <i data-lucide="building-2" class="w-5 h-5"></i>
             </div>
@@ -446,79 +446,25 @@
             </div>
           </div>
 
-          <!-- BỘ 6 SUB-TABS TRONG PHẦN 2 -->
-          <div class="inline-flex p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/80 self-start md:self-auto overflow-x-auto max-w-full">
-            <!-- Sub-tab 1: Danh Sách & Tài Khoản Trạm -->
-            <button @click="setStationSubTab('list')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'list' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="hospital" class="w-4 h-4"></i>
-              <span>1. Danh Sách &amp; Tài Khoản Trạm</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold" :class="currentStationSubTab === 'list' ? 'bg-blue-700 text-white' : 'bg-slate-200 text-slate-700'">
-                {{ stations.length }} Trạm
-              </span>
-            </button>
-
-            <!-- Sub-tab 2: Phân Công Khám & Phòng Khám (HMIS) -->
-            <button @click="setStationSubTab('user_dichvu_phong')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'user_dichvu_phong' ? 'bg-gradient-to-r from-emerald-700 via-teal-600 to-cyan-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="stethoscope" class="w-4 h-4"></i>
-              <span>2. Phân Công Khám &amp; Phòng Khám</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'user_dichvu_phong' ? 'bg-teal-300 text-teal-950' : 'bg-teal-100 text-teal-800'">
-                All Trạm
-              </span>
-            </button>
-
-            <!-- Sub-tab 3: Map KQĐT & Xử Trí (HMIS) -->
-            <button @click="setStationSubTab('map_kqdt_xutri')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'map_kqdt_xutri' ? 'bg-gradient-to-r from-purple-700 via-indigo-600 to-blue-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="git-merge" class="w-4 h-4"></i>
-              <span>3. Map KQĐT &amp; Xử Trí</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'map_kqdt_xutri' ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-800'">
-                All Trạm
-              </span>
-            </button>
-
-            <!-- Sub-tab 4: Phòng Ban Sử Dụng Kho Vật Tư (HMIS) -->
-            <button @click="setStationSubTab('phong_su_dung_kho')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'phong_su_dung_kho' ? 'bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="warehouse" class="w-4 h-4"></i>
-              <span>4. Phòng Sử Dụng Kho Vật Tư</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'phong_su_dung_kho' ? 'bg-amber-300 text-amber-950' : 'bg-sky-100 text-sky-800'">
-                Mới
-              </span>
-            </button>
-
-            <!-- Sub-tab 5: Điều Chỉnh Menu HMIS (All Trạm + Test Thử An Toàn) -->
-            <button @click="setStationSubTab('cauhinh_menu')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'cauhinh_menu' ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="menu-square" class="w-4 h-4"></i>
-              <span>5. Điều Chỉnh Menu (All Trạm)</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'cauhinh_menu' ? 'bg-white text-orange-900' : 'bg-orange-100 text-orange-800'">
-                Có Test Thử
-              </span>
-            </button>
-
-            <!-- Sub-tab 6: Quản Lý Nhóm Người Dùng & Phân Quyền (HMIS) -->
-            <button @click="setStationSubTab('nhom_nguoidung')"
-                    type="button"
-                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer whitespace-nowrap"
-                    :class="currentStationSubTab === 'nhom_nguoidung' ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
-              <i data-lucide="shield" class="w-4 h-4"></i>
-              <span>6. Phân Quyền Nhóm Người Dùng</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase" :class="currentStationSubTab === 'nhom_nguoidung' ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-800'">
-                Live HMIS
-              </span>
-            </button>
+          <!-- DROPDOWN CHỌN PHÂN HỆ TRONG PHẦN 2 -->
+          <div class="flex items-center space-x-2.5 flex-1 min-w-0">
+            <label for="stationSubTabSelect" class="text-xs font-bold text-slate-500 whitespace-nowrap">Phân hệ:</label>
+            <div class="relative flex-1 max-w-xl">
+              <select
+                id="stationSubTabSelect"
+                :value="currentStationSubTab"
+                @change="setStationSubTab($event.target.value)"
+                class="w-full appearance-none pl-4 pr-10 py-2.5 bg-teal-50/70 hover:bg-teal-50 text-teal-900 font-bold text-xs rounded-xl border border-teal-200 shadow-xs cursor-pointer transition-colors min-w-[340px]"
+              >
+                <option value="list">1. Danh Sách &amp; Tài Khoản Trạm ({{ stations.length }} Trạm)</option>
+                <option value="user_dichvu_phong">2. Phân Công Khám &amp; Phòng Khám (All Trạm)</option>
+                <option value="map_kqdt_xutri">3. Map KQĐT &amp; Xử Trí (All Trạm)</option>
+                <option value="phong_su_dung_kho">4. Phòng Sử Dụng Kho Vật Tư (Mới)</option>
+                <option value="cauhinh_menu">5. Điều Chỉnh Menu (All Trạm - Có Test Thử)</option>
+                <option value="nhom_nguoidung">6. Phân Quyền Nhóm Người Dùng (Live HMIS)</option>
+              </select>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-teal-700 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
           </div>
         </div>
 
@@ -566,75 +512,6 @@
           <button @click="openCauHinhModal" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium text-sm rounded-xl border border-indigo-200 transition-colors shadow-sm cursor-pointer" title="Xem & tải toàn bộ 160 cấu hình nghiệp vụ thực tế từ cổng HMIS">
             <i data-lucide="sliders" class="w-4 h-4 text-indigo-600"></i>
             <span>Cấu hình nghiệp vụ HMIS</span>
-          </button>
-
-          <!-- Nút Sửa Tham Số Cấu Hình Nhanh (Hỗ trợ Mã CSKCB 5 số từng trạm) -->
-          <button @click="openBulkParamEditModal()" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm rounded-xl border border-purple-700 transition-colors shadow-sm cursor-pointer" title="Sửa nhanh tham số cấu hình cho các trạm đã chọn hoặc tất cả 43 trạm (hỗ trợ gán tự động theo Mã CSKCB 5 số từng trạm)">
-            <i data-lucide="wand-2" class="w-4 h-4 text-amber-300"></i>
-            <span>Sửa tham số cấu hình nhanh</span>
-          </button>
-
-          <!-- Nút Cấu hình giao diện HMIS -->
-          <button @click="openGiaoDienModal" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-sm rounded-xl border border-emerald-300 transition-colors shadow-sm cursor-pointer" title="Xem & chỉnh sửa 125 cấu hình giao diện màn hình động từ cổng HMIS">
-            <i data-lucide="layout-template" class="w-4 h-4 text-emerald-600"></i>
-            <span>Cấu hình giao diện HMIS</span>
-          </button>
-
-          <!-- Nút Quản Lý & Phát Thông Báo HMIS -->
-          <button @click="openThongBaoModal" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-sm rounded-xl border border-rose-300 transition-colors shadow-sm cursor-pointer" title="Soạn thảo, quản lý và phát thông báo hệ thống đồng loạt cho tất cả các trạm Y tế">
-            <i data-lucide="bell-ring" class="w-4 h-4 text-rose-600"></i>
-            <span>Quản lý thông báo HMIS</span>
-          </button>
-
-          <!-- Nút Nhật Ký Sửa Cấu Hình Hệ Thống -->
-          <button @click="openSystemLogsModal()" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-sm rounded-xl border border-amber-300 transition-colors shadow-sm cursor-pointer" title="Xem nhật ký & lịch sử các lần sửa cấu hình hàng loạt cho trạm">
-            <i data-lucide="history" class="w-4 h-4 text-amber-600"></i>
-            <span>Nhật Ký Sửa</span>
-            <span v-if="systemLogsCount > 0" class="bg-amber-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-              {{ systemLogsCount }}
-            </span>
-          </button>
-
-          <!-- Nút Tiện ích Tự động đăng nhập 1-Click -->
-          <button @click="modals.autoLoginGuide = true" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-sm rounded-xl border border-amber-300 transition-colors shadow-sm cursor-pointer" title="Xem hướng dẫn tự động điền & đăng nhập 1-click vào cổng HMIS">
-            <i data-lucide="zap" class="w-4 h-4 text-amber-500 fill-amber-500"></i>
-            <span>⚡ Tiện ích Đăng nhập 1-Click</span>
-          </button>
-
-          <!-- Nút Phân công nhân viên HMIS -->
-          <button @click="openNhanVienHmisTab(null)" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-sm rounded-xl border border-teal-300 transition-colors shadow-sm cursor-pointer" title="Phân công nhóm quyền và chức danh trực tiếp trên cổng HMIS">
-            <i data-lucide="user-check" class="w-4 h-4 text-teal-600"></i>
-            <span>Phân công nhân viên HMIS</span>
-          </button>
-
-          <!-- Nút Phân công khám & phòng khám HMIS -->
-          <button @click="setStationSubTab('user_dichvu_phong')" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-sm rounded-xl border border-emerald-300 transition-colors shadow-sm cursor-pointer" title="Phân công Bác sĩ/Nhân viên với dịch vụ yêu cầu khám và buồng khám (TYT.1899 & KB1)">
-            <i data-lucide="stethoscope" class="w-4 h-4 text-emerald-600"></i>
-            <span>Phân công khám &amp; buồng khám</span>
-          </button>
-
-          <!-- Nút Map KQĐT & Xử Trí HMIS -->
-          <button @click="setStationSubTab('map_kqdt_xutri')" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-sm rounded-xl border border-purple-300 transition-colors shadow-sm cursor-pointer" title="Ánh xạ liên kết Kết quả điều trị với Xử trí cho các trạm">
-            <i data-lucide="git-merge" class="w-4 h-4 text-purple-600"></i>
-            <span>Map KQĐT &amp; Xử trí</span>
-          </button>
-
-          <!-- Nút Phòng sử dụng kho vật tư HMIS -->
-          <button @click="setStationSubTab('phong_su_dung_kho')" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-sm rounded-xl border border-sky-300 transition-colors shadow-sm cursor-pointer" title="Cấu hình danh sách phòng ban sử dụng kho vật tư (dm-chung/phong-su-dung-kho-vtu)">
-            <i data-lucide="warehouse" class="w-4 h-4 text-sky-600"></i>
-            <span>Phòng sử dụng kho vật tư</span>
-          </button>
-
-          <!-- Nút Điều chỉnh Menu HMIS (All Trạm + Test Thử) -->
-          <button @click="setStationSubTab('cauhinh_menu')" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-orange-50 hover:bg-orange-100 text-orange-800 font-bold text-sm rounded-xl border border-orange-300 transition-colors shadow-sm cursor-pointer" title="Điều chỉnh cấu hình Menu / Button / Tab HMIS (quantri-hethong/cauhinh-menu) cho 1 trạm hoặc ALL 43 trạm kèm chế độ Test Thử an toàn">
-            <i data-lucide="menu-square" class="w-4 h-4 text-orange-600"></i>
-            <span>Điều chỉnh Menu HMIS</span>
-          </button>
-
-          <!-- Nút Quản Lý Nhóm Người Dùng & Phân Quyền HMIS -->
-          <button @click="setStationSubTab('nhom_nguoidung')" class="inline-flex items-center space-x-2 px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-sm rounded-xl border border-amber-300 transition-colors shadow-sm cursor-pointer" title="Quản lý nhóm người dùng và phân quyền (chức năng, thao tác, báo cáo, dùng chung)">
-            <i data-lucide="shield" class="w-4 h-4 text-amber-600"></i>
-            <span>Phân quyền nhóm người dùng</span>
           </button>
 
           <!-- Nút Thêm Xã / Phường -->
@@ -708,62 +585,107 @@
         </div>
       </div>
 
-      <!-- THANH TÁC VỤ HÀNG LOẠT (HIỆN KHI CÓ CHECKBOX ĐƯỢC CHỌN) -->
-      <div v-if="selectedIds.length > 0" class="bg-indigo-900 text-white rounded-xl p-3 px-4 shadow-md flex flex-wrap items-center justify-between gap-3 transition-all animate-fadeIn">
+      <!-- THANH CÔNG CỤ & TÁC VỤ HÀNG LOẠT -->
+      <div class="bg-indigo-900 text-white rounded-xl p-3 px-4 shadow-md flex flex-wrap items-center justify-between gap-2.5 transition-all">
         <div class="flex items-center space-x-2 text-sm font-medium">
-          <span class="bg-indigo-700 px-2.5 py-0.5 rounded-full text-xs font-bold text-white">
-            Đã chọn {{ selectedIds.length }} trạm
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white" :class="selectedIds.length > 0 ? 'bg-indigo-700' : 'bg-indigo-800/80 text-indigo-200'">
+            {{ selectedIds.length > 0 ? `Đã chọn ${selectedIds.length} trạm` : 'Thanh công cụ trạm' }}
           </span>
-          <span class="text-indigo-200 text-xs">Thao tác áp dụng cho các trạm được chọn:</span>
+          <span class="text-indigo-200 text-xs">{{ selectedIds.length > 0 ? 'Thao tác áp dụng cho các trạm được chọn:' : 'Tiện ích & cấu hình nhanh:' }}</span>
         </div>
 
-        <div class="flex items-center space-x-2">
+        <div class="flex flex-wrap items-center gap-2">
           <!-- Kiểm tra các trạm đã chọn -->
-          <button @click="testSelectedStations" :disabled="isTestingBatch" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium rounded-lg transition-colors shadow">
+          <button v-if="selectedIds.length > 0" @click="testSelectedStations" :disabled="isTestingBatch" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-medium rounded-lg transition-colors shadow cursor-pointer">
             <i data-lucide="play" class="w-3.5 h-3.5"></i>
             <span>Kiểm tra kết nối</span>
           </button>
 
           <!-- Cập nhật URL chung -->
-          <button @click="openBatchUrlModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 text-white text-xs font-medium rounded-lg transition-colors">
+          <button v-if="selectedIds.length > 0" @click="openBatchUrlModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 text-white text-xs font-medium rounded-lg transition-colors cursor-pointer">
             <i data-lucide="globe" class="w-3.5 h-3.5"></i>
             <span>Đổi URL chung</span>
           </button>
 
-          <!-- Sửa tham số cấu hình nhanh cho các trạm đang tích -->
-          <button @click="openBulkParamEditModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium rounded-lg transition-colors shadow" title="Sửa tham số cấu hình đồng loạt cho các trạm đang được chọn">
+          <!-- Sửa tham số cấu hình nhanh -->
+          <button @click="openBulkParamEditModal()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium rounded-lg transition-colors shadow cursor-pointer" title="Sửa tham số cấu hình đồng loạt cho các trạm đang được chọn hoặc tất cả 43 trạm">
             <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
             <span>Sửa cấu hình nhanh</span>
           </button>
 
-          <!-- Thiết lập phiếu in báo cáo cho các trạm đang tích -->
-          <button @click="openPhieuInModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Thiết lập mẫu phiếu in & báo cáo cho các trạm đang được chọn">
+          <!-- Thiết lập phiếu in báo cáo -->
+          <button @click="openPhieuInModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Thiết lập mẫu phiếu in & báo cáo cho các trạm">
             <i data-lucide="printer" class="w-3.5 h-3.5"></i>
             <span>Thiết lập phiếu in</span>
           </button>
 
-          <!-- Thêm chức danh ký số cho các trạm đang tích -->
-          <button @click="openChucDanhModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Thêm & đồng bộ chức danh ký số cho các trạm đang được chọn">
+          <!-- Thêm chức danh ký số -->
+          <button @click="openChucDanhModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Thêm & đồng bộ chức danh ký số cho các trạm">
             <i data-lucide="file-signature" class="w-3.5 h-3.5"></i>
             <span>Thêm chức danh ký số</span>
           </button>
 
-          <!-- Cấu hình giao diện màn hình động cho các trạm đang tích -->
-          <button @click="openGiaoDienModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Chỉnh sửa cấu hình giao diện màn hình động cho các trạm đang được chọn">
+          <!-- Cấu hình giao diện màn hình động -->
+          <button @click="openGiaoDienModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Xem & chỉnh sửa 125 cấu hình giao diện màn hình động từ cổng HMIS">
             <i data-lucide="layout-template" class="w-3.5 h-3.5"></i>
             <span>Cấu hình giao diện</span>
           </button>
 
-          <!-- Phát thông báo cho các trạm đang tích -->
-          <button @click="openThongBaoModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Phát thông báo cho các trạm đang được chọn hoặc tất cả các trạm">
+          <!-- Phát thông báo -->
+          <button @click="openThongBaoModal" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Soạn thảo, quản lý và phát thông báo hệ thống cho các trạm">
             <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
             <span>Phát thông báo</span>
           </button>
 
-          <!-- Nhật ký cấu hình các trạm -->
-          <button @click="openSystemLogsModal('cauhinh_thamso')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Xem nhật ký lịch sử đã sửa cấu hình">
+          <!-- Nhật ký sửa -->
+          <button @click="openSystemLogsModal()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Xem nhật ký lịch sử đã sửa cấu hình">
             <i data-lucide="history" class="w-3.5 h-3.5"></i>
             <span>Nhật ký sửa</span>
+            <span v-if="systemLogsCount > 0" class="bg-white/25 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+              {{ systemLogsCount }}
+            </span>
+          </button>
+
+          <!-- Tiện ích Tự động đăng nhập 1-Click -->
+          <button @click="modals.autoLoginGuide = true" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Xem hướng dẫn tự động điền & đăng nhập 1-click vào cổng HMIS">
+            <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+            <span>⚡ Đăng nhập 1-Click</span>
+          </button>
+
+          <!-- Phân công nhân viên HMIS -->
+          <button @click="openNhanVienHmisTab(null)" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Phân công nhóm quyền và chức danh trực tiếp trên cổng HMIS">
+            <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+            <span>Phân công nhân viên</span>
+          </button>
+
+          <!-- Phân công khám & phòng khám -->
+          <button @click="setStationSubTab('user_dichvu_phong')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Phân công Bác sĩ/Nhân viên với dịch vụ yêu cầu khám và buồng khám">
+            <i data-lucide="stethoscope" class="w-3.5 h-3.5"></i>
+            <span>Phân công khám</span>
+          </button>
+
+          <!-- Map KQĐT & Xử trí -->
+          <button @click="setStationSubTab('map_kqdt_xutri')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Ánh xạ liên kết Kết quả điều trị với Xử trí">
+            <i data-lucide="git-merge" class="w-3.5 h-3.5"></i>
+            <span>Map KQĐT &amp; Xử trí</span>
+          </button>
+
+          <!-- Phòng sử dụng kho vật tư -->
+          <button @click="setStationSubTab('phong_su_dung_kho')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Cấu hình danh sách phòng ban sử dụng kho vật tư">
+            <i data-lucide="warehouse" class="w-3.5 h-3.5"></i>
+            <span>Phòng kho vật tư</span>
+          </button>
+
+          <!-- Điều chỉnh Menu HMIS -->
+          <button @click="setStationSubTab('cauhinh_menu')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Điều chỉnh cấu hình Menu / Button / Tab HMIS">
+            <i data-lucide="menu-square" class="w-3.5 h-3.5"></i>
+            <span>Điều chỉnh Menu</span>
+          </button>
+
+          <!-- Phân quyền nhóm người dùng -->
+          <button @click="setStationSubTab('nhom_nguoidung')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-yellow-500 hover:bg-yellow-600 text-slate-950 text-xs font-bold rounded-lg transition-colors shadow cursor-pointer" title="Quản lý nhóm người dùng và phân quyền">
+            <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+            <span>Phân quyền nhóm ND</span>
           </button>
 
 
@@ -5676,22 +5598,10 @@
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
               <input 
                 v-model="hmisOfficerSearch" 
-                type="search"
-                name="hmis_officer_search_q"
-                autocomplete="off"
-                data-lpignore="true"
-                readonly
-                @focus="$event.target.removeAttribute('readonly')"
+                type="text" 
                 placeholder="Tìm theo tài khoản, tên nhân viên, CCHN, mã NV..."
-                class="w-full pl-9 pr-8 py-2 border border-slate-300 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-teal-500 focus:outline-none bg-white"
+                class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-teal-500 focus:outline-none"
               >
-              <button
-                v-if="hmisOfficerSearch"
-                type="button"
-                @click="hmisOfficerSearch = ''"
-                class="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700 font-bold text-xs cursor-pointer"
-                title="Xóa từ khóa tìm kiếm"
-              >✕</button>
             </div>
 
             <!-- Lọc loại nhân viên & Nút tích chọn nhanh -->
@@ -6104,9 +6014,6 @@
                     <label class="block font-bold text-slate-700 mb-1">Mật khẩu</label>
                     <input 
                       type="password" 
-                      name="hmis_new_user_pwd"
-                      autocomplete="new-password"
-                      data-lpignore="true"
                       v-model="editingUser.userPwd" 
                       :disabled="!isEditingHmisUser"
                       :placeholder="selectedHmisUserIds.length > 1 ? 'Để trống nếu giữ nguyên mật khẩu cũ của từng tài khoản' : 'Để trống nếu giữ nguyên mật khẩu cũ'"

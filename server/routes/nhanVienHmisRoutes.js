@@ -34,8 +34,9 @@ router.get('/stations', (req, res) => {
  */
 router.get('/data', async (req, res) => {
   try {
-    const { stationId } = req.query;
-    const data = await nhanVienHmisService.getStationNhanVienData(stationId);
+    const { stationId, refresh } = req.query;
+    const forceRefresh = refresh === '1' || refresh === 'true';
+    const data = await nhanVienHmisService.getStationNhanVienData(stationId, forceRefresh);
     res.json(data);
   } catch (error) {
     console.error('Lỗi tải dữ liệu nhân viên HMIS:', error.message);

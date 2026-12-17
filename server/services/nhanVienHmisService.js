@@ -4,11 +4,16 @@ const cauhinhService = require('./cauhinhService');
 const logService = require('./logService');
 const { runWithConcurrency } = require('./perfHelpers');
 
+// Cache ngắn hạn 60s cho dữ liệu nhân viên theo trạm (tránh tải chậm trên Render)
+const stationNhanVienCache = new Map();
+const STATION_NHANVIEN_CACHE_TTL_MS = 60 * 1000;
+
 /**
  * Lấy toàn bộ dữ liệu nhân viên, tài khoản, nhóm quyền và chức danh ký số của 1 trạm
  * @param {string} stationId
+ * @param {boolean} [forceRefresh]
  */
-async function getStationNhanVienData(stationId) {
+async function getStationNhanVienData(stationId, forceRefresh = false) {
   let station = null;
   if (stationId) {
     station = db.getStationById(stationId, true);
@@ -20,6 +25,13 @@ async function getStationNhanVienData(stationId) {
 
   if (!station || !station.username || !station.password) {
     throw new Error('Chưa có thông tin tài khoản trạm y tế hợp lệ để kết nối HMIS');
+  }
+
+  if (!forceRefresh) {
+    const cached = stationNhanVienCache.get(station.id);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
   }
 
   const auth = await cauhinhService.loginToHmis(station);
@@ -59,12 +71,12 @@ async function getStationNhanVienData(stationId) {
   const signTitles = titlesRes.data?.data?.content || [];
   const rawUsers = usersRes.data?.data?.content || [];
 
-  // Tải chi tiết người dùng song song để nạp đầy đủ nhóm người dùng (nhomNguoiDungs) và chức danh (signTitles)
-  await Promise.allSettled(rawUsers.map(async u => {
+  // Tải chi tiết người dùng theo batch (tối đa 8 luồng song song, tránh nghẽn kết nối trên Render)
+  await runWithConcurrency(rawUsers, 8, async (u) => {
     try {
       const uRes = await axios.get(`${auth.gateway}common/admuser/detail?id=${u.id}`, {
         headers,
-        timeout: 10000,
+        timeout: 6000,
         validateStatus: () => true
       });
       if (uRes.status === 200 && uRes.data?.data) {
@@ -78,7 +90,7 @@ async function getStationNhanVienData(stationId) {
         u.auth2FA = d.auth2FA ?? u.auth2FA;
       }
     } catch (e) {}
-  }));
+  });
 
   // Ghép tài khoản vào nhân viên tương ứng
   const userMap = {};
@@ -111,7 +123,7 @@ async function getStationNhanVienData(stationId) {
     accounts: userMap[o.id] || []
   }));
 
-  return {
+  const resultPayload = {
     success: true,
     station: {
       id: station.id,
@@ -125,6 +137,13 @@ async function getStationNhanVienData(stationId) {
     signTitles,
     users: rawUsers
   };
+
+  stationNhanVienCache.set(station.id, {
+    data: resultPayload,
+    expiresAt: Date.now() + STATION_NHANVIEN_CACHE_TTL_MS
+  });
+
+  return resultPayload;
 }
 
 /**
@@ -285,6 +304,7 @@ async function updateUserPhanCong(stationId, userId, updateData = {}, specificPa
   });
 
   if (updateRes.status === 200 && (updateRes.data?.code === 0 || updateRes.data?.code === 200 || updateRes.data?.data)) {
+    stationNhanVienCache.delete(station.id);
     // Kiểm chứng lại dữ liệu thực tế trên HMIS sau khi lưu
     let verifiedDetail = null;
     try {
@@ -583,6 +603,7 @@ async function updateMultipleUsersPhanCong(stationId, userIds, updateData = {}, 
   const results = [];
   let successCount = 0;
   let failCount = 0;
+  stationNhanVienCache.delete(station.id);
 
   for (const uId of userIds) {
     const numUserId = Number(uId);

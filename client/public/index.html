@@ -194,8 +194,14 @@
         <p class="text-xs font-semibold text-blue-600 mb-1">Xác thực đăng nhập bằng mã OTP</p>
         <p class="text-[11px] text-slate-500 mb-4">Nhập số điện thoại đã đăng ký để nhận mã OTP qua Telegram Bot hoặc Email</p>
 
+        <!-- Trạng thái đang tải cấu hình OTP -->
+        <div v-if="!otpStatusLoaded" class="py-8 text-center text-slate-500">
+          <div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-2.5"></div>
+          <p class="text-xs font-semibold">Đang tải màn hình đăng nhập OTP...</p>
+        </div>
+
         <!-- Trường hợp chưa cấu hình SĐT / kênh OTP lần đầu -->
-        <div v-if="!otpAuthStatus.configured" class="mb-4 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-left space-y-2.5">
+        <div v-else-if="!otpAuthStatus.configured" class="mb-4 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-left space-y-2.5">
           <p class="text-xs font-bold text-amber-900">Chưa cấu hình SĐT &amp; kênh gửi OTP</p>
           <p class="text-[11px] text-amber-800 leading-relaxed">
             Hệ thống chưa có số điện thoại nào gắn Telegram Chat ID hoặc Email. Bấm nút bên dưới để mở phần Cài đặt và thiết lập lần đầu.
@@ -303,6 +309,7 @@
       </div>
     </div>
 
+    <template v-if="!isLocked">
     <!-- TOP NAVIGATION BAR -->
     <header class="bg-gradient-to-r from-blue-700 via-sky-700 to-indigo-800 text-white shadow-lg sticky top-0 z-40">
       <div class="w-full px-4 sm:px-6 lg:px-8">
@@ -6955,6 +6962,7 @@
 
 
     </main>
+    </template>
 
     <!-- ========================================================================= -->
     <!-- MODAL 1: THIẾT LẬP NHANH 15-20 TRẠM (BULK SETUP MODAL)                    -->
@@ -11891,10 +11899,25 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
         const toasts = ref([]);
 
         // ==========================================
-        // ĐĂNG NHẬP OTP QUA SĐT (TELEGRAM BOT / EMAIL)
+        // ĐĂNG NHẬP OTP QUA SĐT (TELEGRAM BOT / EMAIL) - PHIÊN 30 PHÚT
         // ==========================================
-        const isUnlockedInStorage = sessionStorage.getItem('vnpt_hmis_otp_unlocked') === 'true';
-        const isLocked = ref(!isUnlockedInStorage);
+        const OTP_SESSION_DURATION_MS = 30 * 60 * 1000; // 30 phút
+        localStorage.removeItem('vnpt_hmis_unlocked');
+        localStorage.removeItem('vnpt_hmis_custom_pin');
+
+        function hasValidOtpSession() {
+          const unlocked = sessionStorage.getItem('vnpt_hmis_otp_unlocked') === 'true';
+          const expiresAt = Number(sessionStorage.getItem('vnpt_hmis_otp_expires_at') || 0);
+          if (unlocked && expiresAt > Date.now()) {
+            return true;
+          }
+          sessionStorage.removeItem('vnpt_hmis_otp_unlocked');
+          sessionStorage.removeItem('vnpt_hmis_otp_expires_at');
+          return false;
+        }
+
+        const isLocked = ref(!hasValidOtpSession());
+        const otpStatusLoaded = ref(false);
         const otpAuthStatus = ref({ configured: false, hasTelegramBot: false, hasEmailSmtp: false, userCount: 0 });
         const otpStep = ref(1);
         const otpPhone = ref(localStorage.getItem('vnpt_hmis_otp_phone') || '');
@@ -11960,7 +11983,9 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
               }
               otpAuthStatus.value = res.data;
             }
-          } catch (e) {}
+          } catch (e) {} finally {
+            otpStatusLoaded.value = true;
+          }
         }
 
         async function loadOtpConfig() {
@@ -12017,7 +12042,9 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
               otp: otpCode.value.trim()
             });
             if (res.data?.success) {
+              const expiresAt = Date.now() + OTP_SESSION_DURATION_MS;
               sessionStorage.setItem('vnpt_hmis_otp_unlocked', 'true');
+              sessionStorage.setItem('vnpt_hmis_otp_expires_at', String(expiresAt));
               localStorage.setItem('vnpt_hmis_otp_phone', otpPhone.value.trim());
               isLocked.value = false;
               otpCode.value = '';
@@ -12047,6 +12074,7 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
           localStorage.removeItem('vnpt_hmis_unlocked');
           sessionStorage.removeItem('vnpt_hmis_unlocked');
           sessionStorage.removeItem('vnpt_hmis_otp_unlocked');
+          sessionStorage.removeItem('vnpt_hmis_otp_expires_at');
           isLocked.value = true;
           otpStep.value = 1;
           otpCode.value = '';
@@ -19725,6 +19753,16 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
 
           await fetchSettings();
           await loadOtpAuthStatus();
+          // Tự động khóa lại khi hết phiên 30 phút
+          setInterval(() => {
+            if (!isLocked.value && otpAuthStatus.value.configured && !hasValidOtpSession()) {
+              isLocked.value = true;
+              otpStep.value = 1;
+              otpCode.value = '';
+              showToast('Phiên đăng nhập 30 phút đã hết hạn, vui lòng xác thực lại OTP!', 'warning');
+              refreshIcons();
+            }
+          }, 15000);
           await fetchStations();
           if (currentMainTab.value === 'nhanvien_hmis') {
             loadHmisStationNhanVienData();
@@ -19895,6 +19933,7 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
           allXaPhuongList,
           onDistrictChange,
           isLocked,
+          otpStatusLoaded,
           otpAuthStatus,
           otpStep,
           otpPhone,

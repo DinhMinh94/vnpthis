@@ -18,3 +18,4 @@ scratch/
 
 # Optional: Data persistence (uncomment if you don't want to push real station passwords to GitHub)
 # data/stations.json
+data/otp_config.json

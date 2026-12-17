@@ -6,7 +6,9 @@ const nodemailer = require('nodemailer');
 const config = require('../config/config');
 const cryptoService = require('./cryptoService');
 
-const OTP_CONFIG_FILE = path.join(config.DATA_DIR, 'otp_config.json');
+const OTP_CONFIG_FILE = process.env.OTP_CONFIG_FILE
+  ? path.resolve(process.env.OTP_CONFIG_FILE)
+  : path.join(process.env.RENDER_DATA_DIR || config.DATA_DIR, 'otp_config.json');
 
 const DEFAULT_OTP_CONFIG = {
   telegramBotToken: '',
@@ -46,14 +48,76 @@ function readRawConfig() {
   }
 }
 
+function getEnvUsers() {
+  if (!process.env.OTP_USERS_JSON) return [];
+  try {
+    const parsed = JSON.parse(process.env.OTP_USERS_JSON);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(u => ({
+        id: u.id || `env_${normalizePhone(u.phone)}`,
+        name: String(u.name || '').trim(),
+        phone: normalizePhone(u.phone),
+        telegramChatId: String(u.telegramChatId || '').trim(),
+        email: String(u.email || '').trim(),
+        active: u.active !== false
+      }))
+      .filter(u => u.phone);
+  } catch (e) {
+    return [];
+  }
+}
+
 function getDecryptedConfig() {
   const raw = readRawConfig();
+  const fileUsers = Array.isArray(raw.users) ? raw.users : [];
+  const envUsers = getEnvUsers();
+
+  // Hợp nhất danh sách từ Env và file cục bộ (ưu tiên bản ghi trong file nếu trùng SĐT)
+  const mergedMap = new Map();
+  envUsers.forEach(u => mergedMap.set(normalizePhone(u.phone), u));
+  fileUsers.forEach(u => {
+    const p = normalizePhone(u.phone);
+    if (p) mergedMap.set(p, { ...u, phone: p });
+  });
+
+  const fileToken = raw.telegramBotToken ? cryptoService.decrypt(raw.telegramBotToken) : '';
+  const fileSmtpPass = raw.smtpPass ? cryptoService.decrypt(raw.smtpPass) : '';
+
   return {
     ...raw,
-    telegramBotToken: raw.telegramBotToken ? cryptoService.decrypt(raw.telegramBotToken) : '',
-    smtpPass: raw.smtpPass ? cryptoService.decrypt(raw.smtpPass) : '',
-    users: Array.isArray(raw.users) ? raw.users : []
+    telegramBotToken: fileToken || String(process.env.OTP_TELEGRAM_BOT_TOKEN || '').trim(),
+    smtpHost: raw.smtpHost || process.env.OTP_SMTP_HOST || 'smtp.gmail.com',
+    smtpPort: Number(raw.smtpPort || process.env.OTP_SMTP_PORT) || 587,
+    smtpSecure: raw.smtpSecure !== undefined ? Boolean(raw.smtpSecure) : (process.env.OTP_SMTP_SECURE === 'true'),
+    smtpUser: raw.smtpUser || String(process.env.OTP_SMTP_USER || '').trim(),
+    smtpPass: fileSmtpPass || String(process.env.OTP_SMTP_PASS || '').trim(),
+    smtpFrom: raw.smtpFrom || String(process.env.OTP_SMTP_FROM || '').trim(),
+    users: Array.from(mergedMap.values())
   };
+}
+
+function exportRenderEnvVars() {
+  const cfg = getDecryptedConfig();
+  const envs = [];
+  if (cfg.telegramBotToken) envs.push(`OTP_TELEGRAM_BOT_TOKEN=${cfg.telegramBotToken}`);
+  if (cfg.smtpHost) envs.push(`OTP_SMTP_HOST=${cfg.smtpHost}`);
+  if (cfg.smtpPort) envs.push(`OTP_SMTP_PORT=${cfg.smtpPort}`);
+  if (cfg.smtpUser) envs.push(`OTP_SMTP_USER=${cfg.smtpUser}`);
+  if (cfg.smtpPass) envs.push(`OTP_SMTP_PASS=${cfg.smtpPass}`);
+  if (cfg.smtpFrom) envs.push(`OTP_SMTP_FROM=${cfg.smtpFrom}`);
+  envs.push(`OTP_USERS_JSON=${JSON.stringify(cfg.users)}`);
+  return envs.join('\n');
+}
+
+function syncBackupUsersFromClient(backupUsers = []) {
+  if (!Array.isArray(backupUsers) || backupUsers.length === 0) return getPublicStatus();
+  const raw = readRawConfig();
+  const currentUsers = Array.isArray(raw.users) ? raw.users : [];
+  if (currentUsers.length === 0 && getEnvUsers().length === 0) {
+    saveConfig({ users: backupUsers });
+  }
+  return getPublicStatus();
 }
 
 function getSafeConfigForClient() {
@@ -327,5 +391,7 @@ module.exports = {
   getSafeConfigForClient,
   saveConfig,
   requestOtp,
-  verifyOtp
+  verifyOtp,
+  exportRenderEnvVars,
+  syncBackupUsersFromClient
 };

@@ -7387,10 +7387,16 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
               </div>
             </div>
 
-            <button @click="saveOtpConfig" type="button" :disabled="isSavingOtpConfig" class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-xl text-xs border border-indigo-200 transition-colors disabled:opacity-50 flex items-center justify-center space-x-1 cursor-pointer">
-              <i data-lucide="save" class="w-3.5 h-3.5"></i>
-              <span>{{ isSavingOtpConfig ? 'Đang lưu cấu hình OTP...' : 'Lưu cấu hình OTP & Danh sách SĐT' }}</span>
-            </button>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button @click="saveOtpConfig" type="button" :disabled="isSavingOtpConfig" class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-xl text-xs border border-indigo-200 transition-colors disabled:opacity-50 flex items-center justify-center space-x-1 cursor-pointer">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                <span>{{ isSavingOtpConfig ? 'Đang lưu cấu hình OTP...' : 'Lưu cấu hình OTP & Danh sách SĐT' }}</span>
+              </button>
+              <button @click="copyRenderOtpEnv" type="button" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 transition-colors flex items-center justify-center space-x-1 cursor-pointer" title="Copy biến môi trường để dán vào Render (không mất tài khoản khi upcode Git)">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>Copy biến môi trường Render</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -11885,24 +11891,10 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
         const toasts = ref([]);
 
         // ==========================================
-        // ĐĂNG NHẬP OTP QUA SĐT (TELEGRAM BOT / EMAIL) - PHIÊN 30 PHÚT
+        // ĐĂNG NHẬP OTP QUA SĐT (TELEGRAM BOT / EMAIL)
         // ==========================================
-        const OTP_SESSION_DURATION_MS = 30 * 60 * 1000; // 30 phút
-        localStorage.removeItem('vnpt_hmis_unlocked');
-        localStorage.removeItem('vnpt_hmis_custom_pin');
-
-        function hasValidOtpSession() {
-          const unlocked = sessionStorage.getItem('vnpt_hmis_otp_unlocked') === 'true';
-          const expiresAt = Number(sessionStorage.getItem('vnpt_hmis_otp_expires_at') || 0);
-          if (unlocked && expiresAt > Date.now()) {
-            return true;
-          }
-          sessionStorage.removeItem('vnpt_hmis_otp_unlocked');
-          sessionStorage.removeItem('vnpt_hmis_otp_expires_at');
-          return false;
-        }
-
-        const isLocked = ref(!hasValidOtpSession());
+        const isUnlockedInStorage = sessionStorage.getItem('vnpt_hmis_otp_unlocked') === 'true';
+        const isLocked = ref(!isUnlockedInStorage);
         const otpAuthStatus = ref({ configured: false, hasTelegramBot: false, hasEmailSmtp: false, userCount: 0 });
         const otpStep = ref(1);
         const otpPhone = ref(localStorage.getItem('vnpt_hmis_otp_phone') || '');
@@ -11951,6 +11943,21 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
           try {
             const res = await axios.get('/api/auth/otp/status');
             if (res.data?.success) {
+              if (res.data.userCount === 0) {
+                const rawBackup = localStorage.getItem('vnpt_hmis_otp_users_backup');
+                if (rawBackup) {
+                  try {
+                    const backupUsers = JSON.parse(rawBackup);
+                    if (Array.isArray(backupUsers) && backupUsers.length > 0) {
+                      const syncRes = await axios.post('/api/auth/otp/sync-backup', { users: backupUsers });
+                      if (syncRes.data?.success) {
+                        otpAuthStatus.value = syncRes.data;
+                        return;
+                      }
+                    }
+                  } catch (e) {}
+                }
+              }
               otpAuthStatus.value = res.data;
             }
           } catch (e) {}
@@ -12010,9 +12017,7 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
               otp: otpCode.value.trim()
             });
             if (res.data?.success) {
-              const expiresAt = Date.now() + OTP_SESSION_DURATION_MS;
               sessionStorage.setItem('vnpt_hmis_otp_unlocked', 'true');
-              sessionStorage.setItem('vnpt_hmis_otp_expires_at', String(expiresAt));
               localStorage.setItem('vnpt_hmis_otp_phone', otpPhone.value.trim());
               isLocked.value = false;
               otpCode.value = '';
@@ -12042,7 +12047,6 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
           localStorage.removeItem('vnpt_hmis_unlocked');
           sessionStorage.removeItem('vnpt_hmis_unlocked');
           sessionStorage.removeItem('vnpt_hmis_otp_unlocked');
-          sessionStorage.removeItem('vnpt_hmis_otp_expires_at');
           isLocked.value = true;
           otpStep.value = 1;
           otpCode.value = '';
@@ -12078,6 +12082,9 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
                 telegramBotToken: '',
                 smtpPass: ''
               };
+              try {
+                localStorage.setItem('vnpt_hmis_otp_users_backup', JSON.stringify(res.data.data.users || []));
+              } catch (e) {}
               await loadOtpAuthStatus();
               showToast('Đã lưu cấu hình OTP & danh sách SĐT thành công!', 'success');
             }
@@ -12104,6 +12111,19 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
             }
           } catch (err) {
             showToast(err.response?.data?.message || 'Lỗi gửi thử nghiệm OTP', 'error');
+          }
+        }
+
+        async function copyRenderOtpEnv() {
+          try {
+            await axios.put('/api/auth/otp/config', otpConfigForm.value);
+            const res = await axios.get('/api/auth/otp/render-env');
+            if (res.data?.success && res.data.envText) {
+              await navigator.clipboard.writeText(res.data.envText);
+              showToast('Đã copy biến môi trường Render! Hãy dán vào Render -> Environment Variables.', 'success');
+            }
+          } catch (err) {
+            showToast(err.response?.data?.message || 'Không thể xuất biến môi trường Render', 'error');
           }
         }
 
@@ -19705,16 +19725,6 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
 
           await fetchSettings();
           await loadOtpAuthStatus();
-          // Kiểm tra tự động khóa lại khi hết phiên 30 phút
-          setInterval(() => {
-            if (!isLocked.value && otpAuthStatus.value.configured && !hasValidOtpSession()) {
-              isLocked.value = true;
-              otpStep.value = 1;
-              otpCode.value = '';
-              showToast('Phiên đăng nhập 30 phút đã hết hạn, vui lòng xác thực lại OTP!', 'warning');
-              refreshIcons();
-            }
-          }, 15000);
           await fetchStations();
           if (currentMainTab.value === 'nhanvien_hmis') {
             loadHmisStationNhanVienData();
@@ -19907,6 +19917,7 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
           removeOtpUserRow,
           saveOtpConfig,
           testSendOtpRow,
+          copyRenderOtpEnv,
           openConvertThuocModal,
           clearThuocData,
           handleThuocFileChange,

@@ -63,4 +63,24 @@ router.post('/test-send', async (req, res) => {
   }
 });
 
+// Xuất chuỗi Environment Variables để dán vào Render (không mất dữ liệu khi redeploy)
+router.get('/render-env', (req, res) => {
+  try {
+    res.json({ success: true, envText: otpAuthService.exportRenderEnvVars() });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// Tự phục hồi danh sách SĐT từ client nếu Render vừa restart mất file tạm
+router.post('/sync-backup', (req, res) => {
+  try {
+    const { users } = req.body || {};
+    const status = otpAuthService.syncBackupUsersFromClient(users);
+    res.json({ success: true, ...status });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 module.exports = router;

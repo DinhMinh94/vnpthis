@@ -11885,10 +11885,24 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
         const toasts = ref([]);
 
         // ==========================================
-        // ĐĂNG NHẬP OTP QUA SĐT (TELEGRAM BOT / EMAIL)
+        // ĐĂNG NHẬP OTP QUA SĐT (TELEGRAM BOT / EMAIL) - PHIÊN 30 PHÚT
         // ==========================================
-        const isUnlockedInStorage = sessionStorage.getItem('vnpt_hmis_otp_unlocked') === 'true';
-        const isLocked = ref(!isUnlockedInStorage);
+        const OTP_SESSION_DURATION_MS = 30 * 60 * 1000; // 30 phút
+        localStorage.removeItem('vnpt_hmis_unlocked');
+        localStorage.removeItem('vnpt_hmis_custom_pin');
+
+        function hasValidOtpSession() {
+          const unlocked = sessionStorage.getItem('vnpt_hmis_otp_unlocked') === 'true';
+          const expiresAt = Number(sessionStorage.getItem('vnpt_hmis_otp_expires_at') || 0);
+          if (unlocked && expiresAt > Date.now()) {
+            return true;
+          }
+          sessionStorage.removeItem('vnpt_hmis_otp_unlocked');
+          sessionStorage.removeItem('vnpt_hmis_otp_expires_at');
+          return false;
+        }
+
+        const isLocked = ref(!hasValidOtpSession());
         const otpAuthStatus = ref({ configured: false, hasTelegramBot: false, hasEmailSmtp: false, userCount: 0 });
         const otpStep = ref(1);
         const otpPhone = ref(localStorage.getItem('vnpt_hmis_otp_phone') || '');
@@ -11996,7 +12010,9 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
               otp: otpCode.value.trim()
             });
             if (res.data?.success) {
+              const expiresAt = Date.now() + OTP_SESSION_DURATION_MS;
               sessionStorage.setItem('vnpt_hmis_otp_unlocked', 'true');
+              sessionStorage.setItem('vnpt_hmis_otp_expires_at', String(expiresAt));
               localStorage.setItem('vnpt_hmis_otp_phone', otpPhone.value.trim());
               isLocked.value = false;
               otpCode.value = '';
@@ -12026,6 +12042,7 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
           localStorage.removeItem('vnpt_hmis_unlocked');
           sessionStorage.removeItem('vnpt_hmis_unlocked');
           sessionStorage.removeItem('vnpt_hmis_otp_unlocked');
+          sessionStorage.removeItem('vnpt_hmis_otp_expires_at');
           isLocked.value = true;
           otpStep.value = 1;
           otpCode.value = '';
@@ -19688,6 +19705,16 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
 
           await fetchSettings();
           await loadOtpAuthStatus();
+          // Kiểm tra tự động khóa lại khi hết phiên 30 phút
+          setInterval(() => {
+            if (!isLocked.value && otpAuthStatus.value.configured && !hasValidOtpSession()) {
+              isLocked.value = true;
+              otpStep.value = 1;
+              otpCode.value = '';
+              showToast('Phiên đăng nhập 30 phút đã hết hạn, vui lòng xác thực lại OTP!', 'warning');
+              refreshIcons();
+            }
+          }, 15000);
           await fetchStations();
           if (currentMainTab.value === 'nhanvien_hmis') {
             loadHmisStationNhanVienData();

@@ -296,8 +296,11 @@ router.post('/:id/test', async (req, res) => {
  */
 router.post('/test-batch', async (req, res) => {
   try {
-    const { stationIds } = req.body;
-    const result = await hisService.testBatchStations(stationIds);
+    const { stationIds, notifyTelegram, alwaysNotifyTelegram } = req.body || {};
+    const result = await hisService.testBatchStations(stationIds, {
+      notifyTelegram: notifyTelegram !== false,
+      alwaysNotifyTelegram: Boolean(alwaysNotifyTelegram)
+    });
     res.json({ success: true, data: result });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

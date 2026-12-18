@@ -390,6 +390,59 @@ function verifyOtp(phoneInput, otpInput) {
   };
 }
 
+/**
+ * Gửi cảnh báo/báo cáo hệ thống qua Telegram Bot tới tất cả tài khoản đang bật
+ */
+async function sendTelegramAlert(text, targetChatIds = null) {
+  const cfg = getDecryptedConfig();
+  if (!cfg.telegramBotToken) {
+    return { success: false, sentCount: 0, message: 'Chưa cấu hình Telegram Bot Token' };
+  }
+
+  const chatIds = Array.isArray(targetChatIds) && targetChatIds.length > 0
+    ? [...new Set(targetChatIds.map(id => String(id).trim()).filter(Boolean))]
+    : [...new Set(cfg.users.filter(u => u.active !== false && u.telegramChatId).map(u => String(u.telegramChatId).trim()))];
+
+  if (chatIds.length === 0) {
+    return { success: false, sentCount: 0, message: 'Chưa có tài khoản nào cấu hình Telegram Chat ID' };
+  }
+
+  // Cắt tin nhắn nếu dài quá giới hạn 4096 ký tự của Telegram
+  const chunks = [];
+  let remaining = String(text || '');
+  while (remaining.length > 0) {
+    chunks.push(remaining.slice(0, 3800));
+    remaining = remaining.slice(3800);
+  }
+
+  let sentCount = 0;
+  const errors = [];
+  for (const chatId of chatIds) {
+    try {
+      for (const chunk of chunks) {
+        const res = await axios.post(
+          `https://api.telegram.org/bot${cfg.telegramBotToken}/sendMessage`,
+          { chat_id: chatId, text: chunk },
+          { timeout: 10000, validateStatus: () => true }
+        );
+        if (res.status !== 200 || !res.data?.ok) {
+          throw new Error(res.data?.description || `HTTP ${res.status}`);
+        }
+      }
+      sentCount++;
+    } catch (err) {
+      errors.push({ chatId, error: err.message });
+    }
+  }
+
+  return {
+    success: sentCount > 0,
+    sentCount,
+    totalRecipients: chatIds.length,
+    errors
+  };
+}
+
 module.exports = {
   normalizePhone,
   getPublicStatus,
@@ -397,6 +450,7 @@ module.exports = {
   saveConfig,
   requestOtp,
   verifyOtp,
+  sendTelegramAlert,
   exportRenderEnvVars,
   syncBackupUsersFromClient
 };

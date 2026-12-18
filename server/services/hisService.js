@@ -216,10 +216,12 @@ async function testStationConnection(stationId) {
 /**
  * Kiểm tra kết nối hàng loạt cho nhiều trạm với giới hạn đồng thời (Concurrency Limit)
  */
-async function testBatchStations(stationIds) {
+async function testBatchStations(stationIds, options = {}) {
+  const allStations = db.getStations();
+  const stationMap = new Map(allStations.map(s => [s.id, s]));
   const ids = stationIds && stationIds.length > 0 
     ? stationIds 
-    : db.getStations().map(s => s.id);
+    : allStations.map(s => s.id);
 
   const results = [];
   const limit = config.MAX_CONCURRENT_TESTS || 5;
@@ -227,11 +229,25 @@ async function testBatchStations(stationIds) {
   for (let i = 0; i < ids.length; i += limit) {
     const chunk = ids.slice(i, i + limit);
     const chunkPromises = chunk.map(async (id) => {
+      const st = stationMap.get(id);
       try {
         const res = await testStationConnection(id);
-        return { id, ...res };
+        return {
+          id,
+          code: st?.code || '',
+          name: st?.name || id,
+          username: st?.username || '',
+          ...res
+        };
       } catch (err) {
-        return { id, success: false, message: err.message };
+        return {
+          id,
+          code: st?.code || '',
+          name: st?.name || id,
+          username: st?.username || '',
+          success: false,
+          message: err.message
+        };
       }
     });
     const chunkResults = await Promise.all(chunkPromises);
@@ -239,13 +255,35 @@ async function testBatchStations(stationIds) {
   }
 
   const successCount = results.filter(r => r.success).length;
-  const failedCount = results.length - successCount;
+  const failedItems = results.filter(r => !r.success);
+  const failedCount = failedItems.length;
+
+  let telegramAlert = null;
+  if (options.notifyTelegram !== false && (failedCount > 0 || options.alwaysNotifyTelegram)) {
+    try {
+      const otpAuthService = require('./otpAuthService');
+      const nowStr = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+      let msg = '';
+      if (failedCount > 0) {
+        const lines = failedItems.map((f, idx) =>
+          `${idx + 1}. [${f.code || f.username || f.id}] ${f.name}\n   - Tài khoản: ${f.username || 'Chưa có'}\n   - Lỗi: ${f.message}`
+        );
+        msg = `⚠️ CẢNH BÁO LỖI KẾT NỐI TRẠM Y TẾ (${nowStr})\nTổng kiểm tra: ${results.length} trạm | Tốt: ${successCount} | Lỗi: ${failedCount}\n\nDanh sách trạm lỗi:\n${lines.join('\n')}`;
+      } else {
+        msg = `✅ KIỂM TRA KẾT NỐI TRẠM Y TẾ (${nowStr})\nTất cả ${results.length}/${results.length} trạm đều kết nối HMIS thành công, không có lỗi!`;
+      }
+      telegramAlert = await otpAuthService.sendTelegramAlert(msg);
+    } catch (e) {
+      telegramAlert = { success: false, message: e.message };
+    }
+  }
 
   return {
     total: results.length,
     successCount,
     failedCount,
-    results
+    results,
+    telegramAlert
   };
 }
 

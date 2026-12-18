@@ -12615,7 +12615,9 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
           try {
             const res = await axios.post('/api/stations/test-batch', { stationIds: selectedIds.value });
             if (res.data.success) {
-              showToast(`Đã kiểm tra ${res.data.data.total} trạm: ${res.data.data.successCount} thành công, ${res.data.data.failedCount} lỗi`);
+              const d = res.data.data;
+              const teleNote = d.telegramAlert?.sentCount > 0 ? ' (Đã báo lỗi về Telegram)' : '';
+              showToast(`Đã kiểm tra ${d.total} trạm: ${d.successCount} thành công, ${d.failedCount} lỗi${teleNote}`, d.failedCount > 0 ? 'warning' : 'success');
               await fetchStations();
             }
           } catch (err) {
@@ -12629,9 +12631,11 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
         async function testAllStations() {
           isTestingBatch.value = true;
           try {
-            const res = await axios.post('/api/stations/test-batch');
+            const res = await axios.post('/api/stations/test-batch', { alwaysNotifyTelegram: true });
             if (res.data.success) {
-              showToast(`Đã kiểm tra toàn bộ ${res.data.data.total} trạm: ${res.data.data.successCount} thành công, ${res.data.data.failedCount} lỗi`);
+              const d = res.data.data;
+              const teleNote = d.telegramAlert?.sentCount > 0 ? ' (Đã gửi báo cáo về Telegram)' : '';
+              showToast(`Đã kiểm tra toàn bộ ${d.total} trạm: ${d.successCount} thành công, ${d.failedCount} lỗi${teleNote}`, d.failedCount > 0 ? 'warning' : 'success');
               await fetchStations();
             }
           } catch (err) {

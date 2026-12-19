@@ -99,9 +99,9 @@ async function fetchPhieuInFromHmis(stationId = null, customSearchPath = null) {
   // Xây dựng URL tìm kiếm
   let url = `${auth.gateway}${searchPath}`;
   if (!url.includes('?')) {
-    url += '?filter=id%3E0&page=0&size=500&sort=id,desc';
+    url += '?filter=id%3E0&page=0&size=2000&sort=id,desc';
   } else {
-    if (!url.includes('size=')) url += '&size=500';
+    if (!url.includes('size=')) url += '&size=2000';
     if (!url.includes('sort=')) url += '&sort=id,desc';
     if (!url.includes('filter=')) url += '&filter=id%3E0';
   }

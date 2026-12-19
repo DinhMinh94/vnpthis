@@ -8285,23 +8285,23 @@ Trạm Y tế Xã Cẩm Giang | 01003 | tyt_camgiang | Password@123 | https://hi
               <div class="flex items-center gap-2">
                 <div class="relative flex-1">
                   <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                  <input v-model="phieuinSearch" type="text" placeholder="Tìm theo tên, mã báo cáo, template code, service..." class="w-full pl-9 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                  <input v-model="phieuinSearch" @input="phieuinCurrentPage = 1" type="text" placeholder="Tìm theo tên, mã báo cáo, template code, service..." class="w-full pl-9 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-purple-500 focus:outline-none">
                 </div>
                 <div class="w-44">
-                  <select v-model="phieuinNhomFilter" class="w-full py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                  <select v-model="phieuinNhomFilter" @change="phieuinCurrentPage = 1" class="w-full py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none">
                     <option value="Tất cả">Nhóm: Tất cả</option>
                     <option v-for="nhom in phieuinUniqueNhoms" :key="nhom" :value="nhom">{{ nhom }}</option>
                   </select>
                 </div>
                 <div class="w-32">
-                  <select v-model="phieuinTrangThaiFilter" class="w-full py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                  <select v-model="phieuinTrangThaiFilter" @change="phieuinCurrentPage = 1" class="w-full py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none">
                     <option value="Tất cả">Trạng thái: Tất cả</option>
                     <option value="1">Sử dụng</option>
                     <option value="0">Không sử dụng</option>
                   </select>
                 </div>
                 <div class="w-36">
-                  <select v-model="phieuinRenderFilter" class="w-full py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                  <select v-model="phieuinRenderFilter" @change="phieuinCurrentPage = 1" class="w-full py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none">
                     <option value="Tất cả">Render: Tất cả</option>
                     <option value="Dreport v1">Dreport v1</option>
                     <option value="Dreport v2">Dreport v2</option>
@@ -13088,12 +13088,21 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
             list = list.filter(item => (item.heThongRender || 'Dreport v1') === phieuinRenderFilter.value);
           }
           if (phieuinSearch.value && phieuinSearch.value.trim()) {
-            const q = phieuinSearch.value.toLowerCase().trim();
+            const norm = (s) => (s || '').toString().normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+            const strip = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+            const qNorm = norm(phieuinSearch.value);
+            const qStrip = strip(phieuinSearch.value);
+            const matchField = (val) => {
+              if (!val) return false;
+              const vNorm = norm(val);
+              if (vNorm.includes(qNorm)) return true;
+              return strip(vNorm).includes(qStrip);
+            };
             list = list.filter(item =>
-              (item.ten && item.ten.toLowerCase().includes(q)) ||
-              (item.maBaoCao && item.maBaoCao.toLowerCase().includes(q)) ||
-              (item.templateCode && item.templateCode.toLowerCase().includes(q)) ||
-              (item.service && item.service.toLowerCase().includes(q))
+              matchField(item.ten) ||
+              matchField(item.maBaoCao) ||
+              matchField(item.templateCode) ||
+              matchField(item.service)
             );
           }
           return list;
@@ -13104,7 +13113,8 @@ Trạm Y tế Xã Sơn Hải | 01015 | tyt_sonhai | Password@123 | https://his-l
         });
 
         const pagedPhieuInList = computed(() => {
-          const start = (phieuinCurrentPage.value - 1) * phieuinPageSize.value;
+          const safePage = Math.min(Math.max(1, phieuinCurrentPage.value), phieuinTotalPages.value);
+          const start = (safePage - 1) * phieuinPageSize.value;
           return filteredPhieuInList.value.slice(start, start + phieuinPageSize.value);
         });
 
